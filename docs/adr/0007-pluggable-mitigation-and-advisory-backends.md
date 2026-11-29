@@ -1,6 +1,6 @@
 # ADR-0007: Mitigation and advisory backends are pluggable and pin-verified
 
-Status: proposed. Date: 2026-11-26.
+Status: accepted 2026-11-28. Date: 2026-11-26.
 
 [ADR-0006](0006-findings-as-derived-records.md) gives the gate findings. Turning a
 finding into a mitigation, or into a vulnerability advisory, depends on the platform
