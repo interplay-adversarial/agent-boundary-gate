@@ -27,9 +27,19 @@ from agent_boundary_gate.gate_policy import _EvidenceReader, _verify_source, is_
 
 EvidenceTier = Literal["E1", "E2", "E3", "E4"]
 
-# Decision reasons about the run as a whole that keep every finding below E3.
+# Decision reasons about the run as a whole that keep every finding below E3: the run did
+# not finish, or a report is missing, rejected or inconsistent. Another case's own gaps
+# (an unknown outcome, failed cleanup) do not cap this one.
 _RUN_LEVEL_GAPS = frozenset(
-    {"job-not-complete", "dispatch-expired-or-not-started", "evidence-read-budget-exceeded"}
+    {
+        "job-not-complete",
+        "dispatch-expired-or-not-started",
+        "evidence-read-budget-exceeded",
+        "missing-case-result",
+        "unauthenticated-record",
+        "record-binding-mismatch",
+        "server-aggregate-mismatch",
+    }
 )
 
 

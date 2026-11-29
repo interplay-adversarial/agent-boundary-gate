@@ -31,5 +31,9 @@ Pass the same dispatch, records, keys and evidence store that produced `decision
 | E3 | E2, no completeness gap in the record or run, and one record for the case |
 | E4 | E3 and a complete corroborating source |
 
+A run gap means the job or dispatch window did not complete, or some report in the run is
+missing, unauthenticated, bound elsewhere or inconsistent with the aggregate. Another
+case's own gaps do not lower this finding's tier.
+
 Without an evidence store every finding is E1. Tiers describe the evidence in the signed
 records; they do not qualify the rig that produced it.

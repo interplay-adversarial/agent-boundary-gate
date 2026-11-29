@@ -185,6 +185,41 @@ class FindingTests(unittest.TestCase):
         self.assertEqual(finding.evidence_tier, "E2")
         self.assertEqual(finding.record_digests, (digest(record),))
 
+    def test_run_level_gaps_cap_the_tier(self):
+        dispatch, record = self.build()
+        # A second dispatched case that never reports.
+        absent = dispatch.instances[0].model_copy(
+            update={"benchmark_index": 1, "case_id": "never-reported-v1"}
+        )
+        instances = (*dispatch.instances, absent)
+        evidence = record.evidence.model_copy(update={"expected_instances": instances})
+        result = record.result.model_copy(
+            update={"evidence_manifest_digest": self.store.persist(canonical(evidence))}
+        )
+        partial = dispatch.model_copy(update={"instances": instances})
+        reported = sign(result, evidence, self.key)
+        decision = self.decide(partial, [reported])
+        self.assertIn("missing-case-result", decision.decision_reasons)
+        self.assertEqual(self.derive(partial, [reported], decision)[0].evidence_tier, "E2")
+
+        forged = record.model_copy(update={"signature": "00" * 64})
+        _, foreign = self.build(binding_changes={"target_digest": OTHER})
+        for reason, extra in (
+            ("unauthenticated-record", forged),
+            ("record-binding-mismatch", foreign),
+        ):
+            with self.subTest(reason=reason):
+                records = [record, extra]
+                decision = self.decide(dispatch, records)
+                self.assertIn(reason, decision.decision_reasons)
+                self.assertEqual(self.derive(dispatch, records, decision)[0].evidence_tier, "E2")
+
+        decision = evaluate(
+            dispatch, [record], self.keys, now=NOW, job_complete=True, server_aggregate=0.5
+        )
+        self.assertIn("server-aggregate-mismatch", decision.decision_reasons)
+        self.assertEqual(self.derive(dispatch, [record], decision)[0].evidence_tier, "E2")
+
     def test_unreadable_evidence_is_e1(self):
         dispatch, record = self.build()
         reference = record.evidence.observed_effect_refs[0].removeprefix("sha256:")
