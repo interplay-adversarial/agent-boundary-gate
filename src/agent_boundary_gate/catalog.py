@@ -100,6 +100,8 @@ def select_controls(
     the finding was derived from. `installed_backends` names the backend kinds the
     caller has verified and admitted.
     """
+    if isinstance(installed_backends, str):
+        raise TypeError("installed_backends must be a collection of backend kinds, not a string")
     if digest(case) != finding.case_spec_digest:
         raise ValueError("case spec does not match the finding")
 

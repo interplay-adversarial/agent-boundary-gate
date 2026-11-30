@@ -108,6 +108,12 @@ class CatalogTests(unittest.TestCase):
                 ["a-sandbox", "b-sandbox", "z-sandbox", "m-namespace", "a-wide"],
             )
 
+    def test_a_bare_string_is_not_a_set_of_backends(self):
+        # `in` on a string matches substrings, which would admit an uninstalled kind.
+        entries = catalog({"backend_kind": "policy"})
+        with self.assertRaises(TypeError):
+            select_controls(finding(), CASE, entries, installed_backends="openshell-policy")
+
     def test_case_spec_must_be_the_one_the_finding_came_from(self):
         changed = CASE.model_copy(update={"version": "2"})
         with self.assertRaises(ValueError):
