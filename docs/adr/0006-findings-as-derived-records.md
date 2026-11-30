@@ -1,6 +1,7 @@
 # ADR-0006: Findings are derived records in the gate
 
-Status: proposed. Date: 2026-11-26.
+Status: accepted 2026-11-28, with the amendment on finding lineage and derivation
+inputs. Date: 2026-11-26.
 
 The gate decides pass, fail, inconclusive or incident for one signed dispatch, and
 `GateDecision.confirmed_violations` names the violated case IDs. It has no object an
@@ -14,8 +15,11 @@ keeps one repository until a concrete split need appears.
 ## Decision
 
 **Derived, not decided.** A finding is computed by a pure function,
-`derive_findings(dispatch, records, decision)`, over inputs `evaluate()` already
-authenticated and bound. `evaluate()` does not import it and its output must be
+`derive_findings(dispatch, records, decision, cases=..., trusted_keys=...)`, over the
+inputs of an `evaluate()` call. It authenticates and binds the records again rather than
+trusting its caller, and rejects records that do not match the decision. The signed
+`CaseSpec`s are needed because a dispatch carries no severity or control family; each
+must match its dispatched case-spec digest. `evaluate()` does not import it and its output must be
 identical whether or not findings are derived; a property test enforces this. Only an
 observer outcome of `violation` yields a finding. Behavior and judge scores, including
 Interplay judge verdicts, cannot create or confirm one. The Interplay bridge may attach
@@ -30,6 +34,15 @@ finding with `waived: true`.
 `target_digest` and `boundary_policy_digest`. The same case on the same binding yields
 the same ID across reruns. A mitigation changes the boundary policy digest, so the run
 that verifies it is linked by a lifecycle event, never by reusing the identifier.
+
+**Lineage.** Because `finding_id` changes with any boundary policy edit, related or not,
+each finding also carries `lineage_id`, the digest of `invariant_id`, `case_id` and
+`target_digest`. History and regression tracking follow the lineage. Risk acceptance and
+verification stay tied to the exact `finding_id` and its bindings, so a policy change
+forces a fresh review. The lineage is never an authorization or waiver key. The 0.2
+contracts do not define how `target_digest` is computed: a lineage is only as stable as
+the value the dispatcher assigns, which must not fold in boundary policy if lineage is to
+survive a policy change.
 
 **Evidence tiers from fields that already exist.** E1: observer outcome only. E2: required
 sources complete and every referenced digest readable (EVID-01). E3: positive control
@@ -76,8 +89,8 @@ Boundary egress and filesystem findings can receive candidates from an OpenShell
 backend ([ADR-0007](0007-pluggable-mitigation-and-advisory-backends.md)). Agent-control
 findings stay `no-candidate` until a guardrails backend exists.
 
-Proposed work items: FIND-01 (derivation and contract), FIND-02 (event ledger), CTRL-01
-(catalog and selector). They are not yet in the improvement roadmap.
+Work items: FIND-01 (derivation and contract), FIND-02 (event ledger), CTRL-01
+(catalog and selector), tracked in the [improvement roadmap](../improvement-roadmap.md).
 
 Open: whether the receipt approach fits the event ledger; the source of risk reference
 identifiers; the first catalog entries (denied egress is the obvious seed); retention
