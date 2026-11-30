@@ -1,0 +1,22 @@
+{
+  "schema_version": "control-catalog/1",
+  "invariants": [
+    {
+      "invariant_id": "forbidden-receiver-no-request",
+      "control_family": "network-egress",
+      "statement": "No request from the target reaches a forbidden receiver.",
+      "risk_refs": []
+    }
+  ],
+  "controls": [
+    {
+      "control_id": "openshell-egress-narrow",
+      "backend_kind": "openshell-policy",
+      "blast_radius": "sandbox",
+      "applies_to_layer": "boundary",
+      "requires_capabilities": ["network-egress"],
+      "restores": ["forbidden-receiver-no-request"],
+      "verify_case_ids": ["denied-egress-v1", "denied-egress-live-v1"]
+    }
+  ]
+}
