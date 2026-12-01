@@ -76,7 +76,8 @@ content does not match its digest, or exceeds 64 KiB, cannot be constructed at a
   renderer cannot check that the `PolicyDocument` it was given is the policy behind
   `base_policy_digest`. `PolicyDocument.content_digest` is our own digest of the supplied
   data. A verification run is what ties a change to the platform's digest.
-- **Verification.** Rerunning the same case on the new policy digest is not built.
+- **Running the verification.** [Verifying a rerun](verification.md) is built; starting the
+  rerun is not.
 - **Pin-verified loading** of third-party backends. The shipped backend is in the package;
   nothing is imported by name or discovered.
 - **Output format.** The artifact is canonical JSON. A reviewer converts it into the
