@@ -342,6 +342,80 @@ class ValidationTests(unittest.TestCase):
             mitigation.ValidationReport(ok=False, reasons=())
 
 
+class ReviewIntegrityTests(unittest.TestCase):
+    """The artifact is untrusted: depth, a misleading diff and an unreadable diff are failures."""
+
+    base = PolicyDocument.of(BASE)
+
+    def check(self, artifact):
+        return BACKEND.validate(artifact, self.base)
+
+    def test_deeply_nested_content_is_a_failed_artifact_not_an_exception(self):
+        # A bracket tower exhausts the parser's stack on every supported Python.
+        report = self.check(artifact_with("[" * 30000 + "]" * 30000))
+        self.assertEqual((report.ok, report.reasons), (False, ("artifact-not-json",)))
+        # Nested objects may parse or not depending on the interpreter; either way the
+        # answer is a failed report, never an exception and never an approval.
+        report = self.check(artifact_with('{"a":' * 9000 + "1" + "}" * 9000))
+        self.assertFalse(report.ok)
+        self.assertIn(report.reasons, (("artifact-not-json",), ("not-narrower",)))
+
+    def test_moderately_nested_content_is_judged_not_crashed(self):
+        nested = {"version": 1, "x": [[[[[[[[1]]]]]]]]}
+        report = self.check(artifact_with(nested))
+        self.assertEqual((report.ok, report.reasons), (False, ("not-narrower",)))
+
+    def test_the_diff_a_reviewer_reads_must_be_the_removal_the_content_performs(self):
+        real = render(narrowing(("192.0.2.9", 9090), ("internal.example.com", 443)))
+        content = real.content
+        removals = list(real.changes)
+        self.assertGreater(len(removals), 1)
+        lies = {
+            "omits a removal": removals[:-1],
+            "invents a removal": [
+                *removals,
+                mitigation.Change(action="remove-path", target="read_only:/etc"),
+            ],
+            "names the wrong target": [
+                mitigation.Change(action="remove-endpoint", target="forbidden:192.0.2.1:1"),
+                *removals[1:],
+            ],
+            "wrong action": [
+                mitigation.Change(action="remove-path", target=removals[0].target),
+                *removals[1:],
+            ],
+        }
+        for name, changes in lies.items():
+            with self.subTest(name):
+                report = self.check(artifact_with(content, changes=tuple(changes)))
+                self.assertEqual((report.ok, report.reasons), (False, ("changes-mismatch",)))
+
+    def test_the_order_of_the_diff_does_not_matter(self):
+        real = render(narrowing(("192.0.2.9", 9090), ("internal.example.com", 443)))
+        report = self.check(artifact_with(real.content, changes=tuple(reversed(real.changes))))
+        self.assertTrue(report.ok)
+
+    def test_an_artifact_with_no_diff_cannot_be_built(self):
+        real = render(narrowing(("192.0.2.9", 9090)))
+        with self.assertRaises(ValidationError):
+            RenderedArtifact(**{**real.model_dump(), "changes": ()})
+
+    def test_a_removal_too_large_to_review_as_a_diff_fails_instead_of_truncating(self):
+        crowded = {
+            **BASE,
+            "network_policies": {
+                "forbidden": {
+                    "endpoints": [{"host": "198.51.100.9", "port": 1}] * 150
+                    + [{"host": "192.0.2.1", "port": 2}],
+                    "binaries": [{"path": PROBE}],
+                }
+            },
+        }
+        self.assertEqual(
+            reason(render, narrowing(("198.51.100.9", 1)), crowded), "artifact-too-large"
+        )
+
+
 class SafetyTests(unittest.TestCase):
     def test_failures_carry_a_fixed_reason_and_never_policy_content(self):
         secret = {"network_policies": {"forbidden": {"endpoints": "SECRET-HOST"}}}

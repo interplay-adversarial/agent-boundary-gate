@@ -55,10 +55,16 @@ artifact is the base with network destinations or filesystem grants **removed**,
 one removal, and nothing else changed. The check is deliberately conservative: a policy's
 `binaries`, `landlock`, `version`, `include_workdir` and every other field must be
 identical, because removing them could change what the platform assumes. A policy left
-with no destinations is rejected, and so is an artifact that is not valid JSON, was built
-for a different base, or equals the base.
+with no destinations is rejected, and so is an artifact that is not valid JSON (including
+nesting deep enough to exhaust the parser), was built for a different base, or equals the base.
 
-Reasons: `not-narrower`, `no-change`, `base-mismatch`, `artifact-not-json`. An artifact whose
+`validate` also recomputes the diff from the base and the content and compares it with
+`artifact.changes`, so the list a reviewer reads is the removal the content actually
+performs. A mismatch is `changes-mismatch`. An artifact must carry at least one change, and
+a removal with more than 128 changes fails to render as `artifact-too-large` instead of
+being truncated.
+
+Reasons: `not-narrower`, `no-change`, `base-mismatch`, `changes-mismatch`, `artifact-not-json`. An artifact whose
 content does not match its digest, or exceeds 64 KiB, cannot be constructed at all.
 
 ## What this does not do yet

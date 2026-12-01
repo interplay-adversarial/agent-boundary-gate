@@ -16,7 +16,7 @@ import json
 from collections.abc import Mapping
 from typing import Annotated, Any, Literal, Protocol, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from agent_boundary_gate.auth import digest
 from agent_boundary_gate.catalog import ControlCandidate
@@ -40,6 +40,7 @@ RenderReason = Literal[
 ValidationReason = Literal[
     "artifact-not-json",
     "base-mismatch",
+    "changes-mismatch",
     "not-narrower",
     "no-change",
 ]
@@ -143,7 +144,7 @@ class RenderedArtifact(_Model):
     content: Annotated[str, Field(max_length=ARTIFACT_LIMIT)]
     content_digest: Digest
     # A reviewer's diff: exactly what was removed from the base.
-    changes: Annotated[tuple[Change, ...], Field(max_length=4 * MAX_ITEMS)]
+    changes: Annotated[tuple[Change, ...], Field(min_length=1, max_length=4 * MAX_ITEMS)]
 
     @model_validator(mode="after")
     def _digest_matches(self) -> Self:
@@ -250,29 +251,49 @@ class OpenShellPolicyBackend:
         content = json_bytes(document).decode("utf-8")
         if len(content.encode("utf-8")) > ARTIFACT_LIMIT:
             raise MitigationError("artifact-too-large")
-        return RenderedArtifact(
-            backend_id=self.backend_id,
-            backend_version=self.backend_version,
-            intent_digest=intent_digest(intent),
-            base_content_digest=base.content_digest,
-            content=content,
-            content_digest=_text_digest(content),
-            changes=tuple(changes),
-        )
+        try:
+            return RenderedArtifact(
+                backend_id=self.backend_id,
+                backend_version=self.backend_version,
+                intent_digest=intent_digest(intent),
+                base_content_digest=base.content_digest,
+                content=content,
+                content_digest=_text_digest(content),
+                changes=tuple(changes),
+            )
+        except ValidationError:
+            # More removals than a reviewer can read as a diff is a failure, not a truncation.
+            raise MitigationError("artifact-too-large") from None
 
     def validate(self, artifact: RenderedArtifact, base: PolicyDocument) -> ValidationReport:
-        """Check that the artifact is the base with permissions removed, and nothing else."""
+        """Check that the artifact is the base with permissions removed, and nothing else.
+
+        It also recomputes the diff and compares it with `artifact.changes`, so the list a
+        reviewer reads is the removal the content actually performs.
+        """
         reasons: list[ValidationReason] = []
         if artifact.base_content_digest != base.content_digest:
             reasons.append("base-mismatch")
         try:
             produced = json.loads(artifact.content)
-        except ValueError:
+        except (ValueError, RecursionError):
+            # Content is bounded by length, not nesting depth: a few thousand brackets
+            # exhaust the parser's stack. That is a failed artifact, not a crash.
             return ValidationReport(ok=False, reasons=(*reasons, "artifact-not-json"))
         if not isinstance(produced, dict):
             return ValidationReport(ok=False, reasons=(*reasons, "artifact-not-json"))
-        if not _strictly_narrower(produced, base.document):
-            reasons.append("not-narrower" if produced != base.document else "no-change")
+        try:
+            narrower = _strictly_narrower(produced, base.document)
+            unchanged = produced == base.document
+            expected = _diff(base.document, produced) if narrower else []
+        except RecursionError:
+            return ValidationReport(ok=False, reasons=(*reasons, "not-narrower"))
+        if not narrower:
+            reasons.append("no-change" if unchanged else "not-narrower")
+        elif sorted((c.action, c.target) for c in artifact.changes) != sorted(
+            (c.action, c.target) for c in expected
+        ):
+            reasons.append("changes-mismatch")
         return ValidationReport(ok=not reasons, reasons=tuple(reasons))
 
 
@@ -332,6 +353,29 @@ def _deny_paths(document: dict[str, Any], params: FilesystemDeny) -> list[Change
 def _covers(denied: str, entry: str) -> bool:
     entry = entry.rstrip("/") or "/"
     return entry == denied or entry.startswith(denied + "/")
+
+
+def _diff(base: Mapping[str, Any], produced: Mapping[str, Any]) -> list[Change]:
+    """The removals separating a narrower document from its base, as `render` reports them."""
+    changes: list[Change] = []
+    now = produced.get("network_policies", {})
+    for name, policy in base.get("network_policies", {}).items():
+        kept = now.get(name, {}).get("endpoints", [])
+        changes.extend(
+            Change(action="remove-endpoint", target=f"{name}:{e.get('host')}:{e.get('port')}")
+            for e in policy["endpoints"]
+            if e not in kept
+        )
+        if name not in now:
+            changes.append(Change(action="remove-policy", target=name))
+    for key in ("read_only", "read_write"):
+        kept_paths = produced.get("filesystem_policy", {}).get(key, [])
+        changes.extend(
+            Change(action="remove-path", target=f"{key}:{e}")
+            for e in base.get("filesystem_policy", {}).get(key, [])
+            if e not in kept_paths
+        )
+    return changes
 
 
 def _strictly_narrower(new: Mapping[str, Any], base: Mapping[str, Any]) -> bool:
