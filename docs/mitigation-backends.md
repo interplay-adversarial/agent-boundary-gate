@@ -1,0 +1,81 @@
+# Mitigation backends
+
+A mitigation backend turns a control candidate from the [catalog](control-catalog.md) into
+a **candidate policy change** that a person can review
+([ADR-0007](adr/0007-pluggable-mitigation-and-advisory-backends.md)). Everything in
+`agent_boundary_gate.mitigation` is a pure function over data: it reads no file, runs no
+command, opens no socket and applies nothing. A rendered artifact is untrusted data until a
+person reviews it and a verification run confirms it.
+
+```python
+from agent_boundary_gate.mitigation import (
+    EgressNarrowing, Endpoint, MitigationIntent, OpenShellPolicyBackend, PolicyDocument,
+)
+
+backend = OpenShellPolicyBackend()
+base = PolicyDocument.of(current_policy)          # the policy as data, with our own digest
+intent = MitigationIntent(
+    control_id="openshell-egress-narrow", backend_kind="openshell-policy",
+    finding_ids=(finding.finding_id,), target_digest=finding.target_digest,
+    base_policy_digest=finding.boundary_policy_digest,
+    parameters=EgressNarrowing(policy_name="forbidden", remove=(Endpoint(host="192.0.2.9", port=9090),)),
+)
+artifact = backend.render(intent, base)
+assert backend.validate(artifact, base).ok
+```
+
+## The intent vocabulary is closed and only removes permissions
+
+| Kind | Parameters | Effect on the base policy |
+| --- | --- | --- |
+| `egress-allowlist-narrowing` | `policy_name`, `remove` (host and port, up to 32) | Removes those destinations from one network policy. A policy left with no destination is removed. |
+| `filesystem-deny` | `paths` (absolute, up to 32) | Removes each path, and every grant under it, from `read_only` and `read_write`. |
+
+An intent carries no command, script or code, and unknown kinds or fields are rejected.
+Adding a kind is a reviewed schema change.
+
+## Failure is explicit
+
+`render` raises `MitigationError` with one allowlisted reason and keeps no partial artifact.
+The reason never contains policy content.
+
+| Reason | Meaning |
+| --- | --- |
+| `no-change` | The base already lacks everything the intent removes. |
+| `policy-not-found` | The named network policy is not in the base. |
+| `ancestor-grant-remains` | A directory above the denied path stays granted, so removing grants cannot deny it. The renderer fails instead of emitting a policy that does nothing. |
+| `base-invalid` | The base is missing the section the intent changes, or is malformed or oversized. |
+| `intent-kind-unsupported` | The intent is for another backend kind. |
+| `artifact-too-large` | The output exceeds 64 KiB. |
+
+## Validation does not trust the renderer
+
+`validate(artifact, base)` re-checks the output against the base. It passes only when the
+artifact is the base with network destinations or filesystem grants **removed**, at least
+one removal, and nothing else changed. The check is deliberately conservative: a policy's
+`binaries`, `landlock`, `version`, `include_workdir` and every other field must be
+identical, because removing them could change what the platform assumes. A policy left
+with no destinations is rejected, and so is an artifact that is not valid JSON, was built
+for a different base, or equals the base.
+
+Reasons: `not-narrower`, `no-change`, `base-mismatch`, `artifact-not-json`. An artifact whose
+content does not match its digest, or exceeds 64 KiB, cannot be constructed at all.
+
+## What this does not do yet
+
+- **Platform validation.** `validate` is structural, and the report says so
+  (`validated_by`). It is not OpenShell's own policy validation; the entry point to call
+  is still an open question in the ADR.
+- **Digest of the base.** The platform computes the boundary policy digest, so the
+  renderer cannot check that the `PolicyDocument` it was given is the policy behind
+  `base_policy_digest`. `PolicyDocument.content_digest` is our own digest of the supplied
+  data. A verification run is what ties a change to the platform's digest.
+- **Verification.** Rerunning the same case on the new policy digest is not built.
+- **Pin-verified loading** of third-party backends. The shipped backend is in the package;
+  nothing is imported by name or discovered.
+- **Output format.** The artifact is canonical JSON. A reviewer converts it into the
+  policy file the platform reads as part of the reviewed change.
+- **Deriving intents from findings.** The caller supplies the destinations or paths.
+- Guardrail configuration and OVN-Kubernetes network policy backends.
+
+Blast radius in the catalog only orders candidates. This module does not compute it.
