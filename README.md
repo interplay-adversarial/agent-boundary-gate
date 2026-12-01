@@ -241,8 +241,9 @@ The [monitor/recovery ADR](docs/adr/0004-monitor-and-lease-recovery.md) document
 explicit monitor admission, lease recovery and deployment limits.
 [Findings are derived records](docs/adr/0006-findings-as-derived-records.md); the library
 function is [documented separately](docs/findings.md), as is the
-[control catalog](docs/control-catalog.md) that selects candidates for them. Accepted, not yet implemented:
-[pluggable mitigation and advisory backends](docs/adr/0007-pluggable-mitigation-and-advisory-backends.md).
+[control catalog](docs/control-catalog.md) that selects candidates for them and the
+[mitigation renderer](docs/mitigation-backends.md) that turns a candidate into a reviewable policy change.
+Accepted, only partly implemented: [pluggable mitigation and advisory backends](docs/adr/0007-pluggable-mitigation-and-advisory-backends.md).
 Proposed: the [gated adversary-framework lab](docs/adr/0008-adversary-framework-lab-replay.md).
 
 See the [prioritized improvement roadmap](docs/improvement-roadmap.md) for acceptance
