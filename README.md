@@ -242,7 +242,8 @@ explicit monitor admission, lease recovery and deployment limits.
 [Findings are derived records](docs/adr/0006-findings-as-derived-records.md); the library
 function is [documented separately](docs/findings.md), as is the
 [control catalog](docs/control-catalog.md) that selects candidates for them and the
-[mitigation renderer](docs/mitigation-backends.md) that turns a candidate into a reviewable policy change.
+[mitigation renderer](docs/mitigation-backends.md) that turns a candidate into a reviewable policy change,
+and the [rerun verification](docs/verification.md) that decides whether a change fixed the finding.
 Accepted, only partly implemented: [pluggable mitigation and advisory backends](docs/adr/0007-pluggable-mitigation-and-advisory-backends.md).
 Proposed: the [gated adversary-framework lab](docs/adr/0008-adversary-framework-lab-replay.md).
 
