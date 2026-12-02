@@ -76,6 +76,44 @@ evidence, so a wrong address yields an intent that removes the wrong destination
 [verification rerun](verification.md) is what shows it. Nothing checks that the base policy
 is the one behind the finding's `boundary_policy_digest`.
 
+## Platform validation with the OpenShell prover
+
+`validate` is our own structural check. `validate_with_prover` asks the platform's tool the
+same question: OpenShell publishes a standalone `openshell-prover` that reads two local files
+and reports whether a candidate policy allows anything beyond a boundary policy. It is
+offline, needs no gateway and applies nothing. The wrapper runs
+`openshell-prover check <rendered> --boundary <base> --output json` on private copies.
+
+```python
+from agent_boundary_gate.platform_validation import validate_with_prover
+
+check = validate_with_prover(
+    artifact, base,
+    executable=prover_path, executable_digest=prover_digest,   # pin from the release checksums
+)
+assert check.status == "within-boundary"
+```
+
+- **Pinned and snapshotted.** The caller supplies the prover's SHA-256. The bytes that were
+  hashed are written to a private directory and run from there, with a minimal environment,
+  a time limit (default 15 s, at most 60 s) and bounded output.
+- **Only a clean verdict passes.** Exit 0 with `result: within_boundary` and, in
+  `coverage.domains`, every area the artifact's changes touch (`network_l4` for endpoint and
+  policy removals, `filesystem` for path removals). Exit 1 is `exceeds-boundary`, 2
+  `prover-error`, 3 `unsupported-or-inconclusive`, anything else `unexpected-exit`. A missing,
+  special or wrong-digest prover, a timeout or oversized output each has its own reason, and
+  none of them raises.
+- **Both checks are worth running.** The prover models a subset of policy (it reports
+  `unsupported` for several shapes, such as nested filesystem paths and wildcard hosts that
+  share a port), and the structural check is stricter about what else may change. Treat a
+  rendered artifact as validated when both pass.
+
+It does not establish that a running sandbox enforces the policy (`enforcement_checked` is
+false), and it never makes a release eligible. Facts above come from the prover's
+documentation; the tests use stand-in executables because no prover binary has been run here.
+Two things to settle in a lab run: whether the prover accepts the canonical JSON as YAML,
+and which stream carries its JSON output (only stdout is read). Both fail closed.
+
 ## Failure is explicit
 
 `render` raises `MitigationError` with one allowlisted reason and keeps no partial artifact.
@@ -111,9 +149,9 @@ content does not match its digest, or exceeds 64 KiB, cannot be constructed at a
 
 ## What this does not do yet
 
-- **Platform validation.** `validate` is structural, and the report says so
-  (`validated_by`). It is not OpenShell's own policy validation; the entry point to call
-  is still an open question in the ADR.
+- **Running the platform validation.** `validate` is structural, and the report says so
+  (`validated_by`). [The prover wrapper](#platform-validation-with-the-openshell-prover) is built
+  but has not run against a real prover binary.
 - **Digest of the base.** The platform computes the boundary policy digest, so the
   renderer cannot check that the `PolicyDocument` it was given is the policy behind
   `base_policy_digest`. `PolicyDocument.content_digest` is our own digest of the supplied

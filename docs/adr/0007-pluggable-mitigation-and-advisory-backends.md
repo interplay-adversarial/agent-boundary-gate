@@ -88,6 +88,8 @@ Proposed work items: MIT-01 (protocol, OpenShell renderer, verify-by-rerun), CVE
 (advisory protocol and local drafts), GRD-01 and NET-01 (later renderers). They are not
 yet in the improvement roadmap.
 
-Open: the exact OpenShell policy validation entry point to call; whether third-party
+Settled in MIT-01 ([guide](../mitigation-backends.md#platform-validation-with-the-openshell-prover)): the platform validation entry point is OpenShell's standalone `openshell-prover check <candidate> --boundary <base>`, documented as offline, with exit 0 meaning `within_boundary`. It is wrapped with a pinned digest and fails closed. It has not run against a real binary yet.
+
+Open: whether third-party
 backends need a stronger isolation tier than the red-team worker's; and where backend
 pins are published.
