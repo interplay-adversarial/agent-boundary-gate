@@ -54,8 +54,8 @@ to the evaluator later fails closed.
   artifact. `applied_policy_digest` is supplied by the operator and the result says
   `policy_content_binding: operator-asserted`. Passing `artifact` records its content
   digest next to the result; it does not bind them.
-- **That the change was applied by an authorized person.** That belongs to the finding
-  event ledger (FIND-02), not built yet.
+- **That the change was applied by an authorized person.** The [finding ledger](finding-ledger.md)
+  records who signed the claim that a change was applied; it does not prove the claim.
 - **That the rerun itself ran.** Verification trusts the signed records and keys it is
   given, as `evaluate()` does; it does not qualify the rig that produced them.
 - **Anything about other policies, targets or cases.** One finding, one rerun.
