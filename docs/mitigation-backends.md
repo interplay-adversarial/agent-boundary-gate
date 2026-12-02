@@ -63,11 +63,12 @@ in name order, or a `no_derivation` reason:
 | `no-derivation:case-has-no-forbidden-request` | The case is not a network-egress case with a request to the forbidden receiver |
 | `no-derivation:receiver-address-unknown` | No `forbidden` address was supplied |
 | `no-derivation:no-exact-grant` | No policy has an endpoint equal to the address |
+| `no-derivation:grant-not-nameable` | A policy grants the address, but its name is outside the identifier alphabet, so an intent cannot name it; a person edits that policy |
 
 Only an exact host (case-insensitive) and port match counts. A wildcard or range that would
 cover the address is not matched, because removing it is a wider change than the finding
 shows; a person decides that. A policy whose name falls outside the identifier alphabet
-cannot be named in an intent and is skipped. A finding whose case, control or receivers do
+cannot be named in an intent and is skipped; if it was the only grant, the reason says so. A finding whose case, control or receivers do
 not belong together raises `ValueError`.
 
 The result records `receiver_source: operator-supplied`. The address is not in the signed

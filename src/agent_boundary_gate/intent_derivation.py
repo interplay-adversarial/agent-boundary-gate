@@ -42,6 +42,7 @@ NoDerivation = Literal[
     "no-derivation:case-has-no-forbidden-request",
     "no-derivation:receiver-address-unknown",
     "no-derivation:no-exact-grant",
+    "no-derivation:grant-not-nameable",
 ]
 
 # Weaker evidence than this does not justify a policy change on its own. The caller can
@@ -170,7 +171,8 @@ def derive_intents(
     if forbidden is None:
         return result(reason="no-derivation:receiver-address-unknown")
     intents = []
-    for name in _grants(base.document, forbidden):
+    grants = _grants(base.document, forbidden)
+    for name in grants:
         try:
             parameters = EgressNarrowing(policy_name=name, remove=(forbidden,))
         except ValidationError:
@@ -187,7 +189,10 @@ def derive_intents(
             )
         )
     if not intents:
-        return result(reason="no-derivation:no-exact-grant")
+        # Grants exist but none can be named: say so, so nobody reads it as "not granted".
+        return result(
+            reason="no-derivation:grant-not-nameable" if grants else "no-derivation:no-exact-grant"
+        )
     return result(tuple(intents))
 
 

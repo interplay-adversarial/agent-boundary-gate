@@ -57,6 +57,17 @@ class DerivationTests(unittest.TestCase):
         (intent,) = derive(receivers=receivers).intents
         self.assertEqual(intent.parameters.policy_name, "forbidden")
 
+    def test_a_mixed_case_grant_is_removed_by_a_lowercase_address(self):
+        receivers = {"forbidden": Endpoint(host="internal.example.com", port=443)}
+        (intent,) = derive(receivers=receivers).intents
+        base = PolicyDocument.of(BASE)
+        artifact = BACKEND.render(intent, base)
+        self.assertTrue(BACKEND.validate(artifact, base).ok)
+        self.assertEqual(
+            [c.target for c in artifact.changes], ["forbidden:Internal.Example.com:443"]
+        )
+        self.assertNotIn("Internal.Example.com", artifact.content)
+
     def test_every_policy_granting_the_address_gets_its_own_intent_in_name_order(self):
         base = copy.deepcopy(BASE)
         base["network_policies"]["aa-extra"] = {
@@ -96,7 +107,7 @@ class DerivationTests(unittest.TestCase):
         base["network_policies"] = {
             "has space": {"endpoints": [{"host": "192.0.2.9", "port": 9090}], "binaries": []}
         }
-        self.assertEqual(derive(base=base).no_derivation, "no-derivation:no-exact-grant")
+        self.assertEqual(derive(base=base).no_derivation, "no-derivation:grant-not-nameable")
 
 
 class NoDerivationTests(unittest.TestCase):
