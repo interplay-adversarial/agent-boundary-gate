@@ -90,6 +90,12 @@ yet in the improvement roadmap.
 
 Settled in MIT-01 ([guide](../mitigation-backends.md#platform-validation-with-the-openshell-prover)): the platform validation entry point is OpenShell's standalone `openshell-prover check <candidate> --boundary <base>`, documented as offline, with exit 0 meaning `within_boundary`. It is wrapped with a pinned digest and fails closed. It has not run against a real binary yet.
 
+Settled: applying a change is out of scope for Gate, and so is any backend that needs
+network access to a target. A person or an operator-owned applier script does the apply,
+outside Gate, and Gate treats what it reports as operator-asserted
+([guide](../applying-mitigations.md)). A backend Gate loads renders only and makes no
+network calls.
+
 Open: whether third-party
-backends need a stronger isolation tier than the red-team worker's; and where backend
-pins are published.
+backends that only render need a stronger isolation tier than the red-team worker's; and
+where backend pins are published.
