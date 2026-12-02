@@ -161,6 +161,9 @@ content does not match its digest, or exceeds 64 KiB, cannot be constructed at a
   rig with the changed policy applied.
 - **Pin-verified loading** of third-party backends. The shipped backend is in the package;
   nothing is imported by name or discovered.
+- **Applying the change.** Out of scope on purpose. A person or an applier script the
+  operator owns does it, and [what it must do and how Gate treats it](applying-mitigations.md)
+  is written down.
 - **Output format.** The artifact is canonical JSON. A reviewer converts it into the
   policy file the platform reads as part of the reviewed change.
 - **Deriving filesystem intents.** Intents for denied egress are derived (above). No case family
