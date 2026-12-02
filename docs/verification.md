@@ -26,6 +26,41 @@ together (a finding from another dispatch, a decision for another dispatch, reco
 disagree with the decision's confirmed violations) raise `ValueError`. A rerun that does
 not support the claim returns `not-verified` with reasons; it is never an exception.
 
+## Planning the rerun
+
+`plan_rerun` builds the dispatch that `verify_mitigation` expects: the original, with only
+the policy-dependent digests, the run and attempt identity and the window replaced. It
+starts nothing. A person, or the existing runner, takes the returned dispatch and runs it on
+a rig that has the changed policy applied; the signed records and decision from that run are
+what `verify_mitigation` reads.
+
+```python
+from agent_boundary_gate.rerun import plan_rerun
+
+rerun_dispatch, plan = plan_rerun(
+    finding, dispatch, decision,
+    applied_policy_digest=applied_digest,        # platform readback of the applied policy
+    effective_policy_digest=effective_digest,    # platform readback of the effective policy
+    run_id="rerun-1", attempt_id="rerun-1-attempt-1",
+    dispatched_at=start, deadline=end,           # the caller supplies time; nothing reads a clock
+    boundary_configuration_digest=None,          # only if the platform reports a new one
+    artifact=artifact,                           # optional, recorded in the plan
+)
+```
+
+The suite, topology, gate policy, target, case instances, exceptions and threshold are the
+original's, so every case runs again and a regression stays visible. `plan.changed_fields`
+lists exactly what differs. A rerun on the policy the finding was observed under, a reused
+run or attempt identity, a window that starts before the original or an invalid digest
+raises `ValueError`, as does a finding or decision that does not belong to the original
+dispatch.
+
+The plan records `policy_content_binding: operator-asserted` and `started: false`. The
+platform computes the boundary and effective policy digests, so they are supplied by the
+operator; the readiness receipts and the rerun's own signed records are what test them when
+the run happens, and `verify_mitigation` still reports `policy-unchanged` or
+`policy-digest-mismatch` if they do not hold.
+
 ## What `verified` requires
 
 All of these, and each failure is an allowlisted reason:
