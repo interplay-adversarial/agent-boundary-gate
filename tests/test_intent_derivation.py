@@ -59,12 +59,12 @@ class DerivationTests(unittest.TestCase):
 
     def test_every_policy_granting_the_address_gets_its_own_intent_in_name_order(self):
         base = copy.deepcopy(BASE)
-        base["network_policies"]["zz-extra"] = {
+        base["network_policies"]["aa-extra"] = {
             "endpoints": [{"host": "192.0.2.9", "port": 9090}],
             "binaries": [{"path": PROBE}],
         }
         names = [i.parameters.policy_name for i in derive(base=base).intents]
-        self.assertEqual(names, ["forbidden", "zz-extra"])
+        self.assertEqual(names, ["aa-extra", "forbidden"])
 
     def test_only_an_exact_host_and_port_counts(self):
         for host, port in (("192.0.2.9", 9091), ("192.0.2.90", 9090), ("*", 9090)):
