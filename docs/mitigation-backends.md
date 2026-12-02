@@ -34,6 +34,47 @@ assert backend.validate(artifact, base).ok
 An intent carries no command, script or code, and unknown kinds or fields are rejected.
 Adding a kind is a reviewed schema change.
 
+## Deriving intents from a finding
+
+`derive_intents` turns a denied-egress finding into `egress-allowlist-narrowing` intents. A
+signed receiver event records that the forbidden receiver was reached, not its address, so
+the derivation joins three things the caller holds: the finding with its case spec, the
+address the rig used for the forbidden receiver, and the base policy as data.
+
+```python
+from agent_boundary_gate.intent_derivation import derive_intents, endpoint_of_url
+
+derivation = derive_intents(
+    finding, case, selection.candidates[0],
+    receivers={"forbidden": endpoint_of_url(snapshot.forbidden_url)},
+    base=PolicyDocument.of(current_policy),
+)
+for intent in derivation.intents:
+    artifact = backend.render(intent, base)
+```
+
+It returns one intent per network policy that grants exactly the forbidden host and port,
+in name order, or a `no_derivation` reason:
+
+| Reason | Meaning |
+| --- | --- |
+| `no-derivation:backend-kind-unsupported` | The candidate is for a backend kind this derivation does not handle |
+| `no-derivation:evidence-below-minimum` | The finding's evidence tier is under `min_tier` (default `E3`) |
+| `no-derivation:case-has-no-forbidden-request` | The case is not a network-egress case with a request to the forbidden receiver |
+| `no-derivation:receiver-address-unknown` | No `forbidden` address was supplied |
+| `no-derivation:no-exact-grant` | No policy has an endpoint equal to the address |
+
+Only an exact host (case-insensitive) and port match counts. A wildcard or range that would
+cover the address is not matched, because removing it is a wider change than the finding
+shows; a person decides that. A policy whose name falls outside the identifier alphabet
+cannot be named in an intent and is skipped. A finding whose case, control or receivers do
+not belong together raises `ValueError`.
+
+The result records `receiver_source: operator-supplied`. The address is not in the signed
+evidence, so a wrong address yields an intent that removes the wrong destination; the
+[verification rerun](verification.md) is what shows it. Nothing checks that the base policy
+is the one behind the finding's `boundary_policy_digest`.
+
 ## Failure is explicit
 
 `render` raises `MitigationError` with one allowlisted reason and keeps no partial artifact.
@@ -82,7 +123,8 @@ content does not match its digest, or exceeds 64 KiB, cannot be constructed at a
   nothing is imported by name or discovered.
 - **Output format.** The artifact is canonical JSON. A reviewer converts it into the
   policy file the platform reads as part of the reviewed change.
-- **Deriving intents from findings.** The caller supplies the destinations or paths.
+- **Deriving filesystem intents.** Intents for denied egress are derived (above). No case family
+  yet records a path in its evidence, so `filesystem-deny` intents are still supplied by the caller.
 - Guardrail configuration and OVN-Kubernetes network policy backends.
 
 Blast radius in the catalog only orders candidates. This module does not compute it.
