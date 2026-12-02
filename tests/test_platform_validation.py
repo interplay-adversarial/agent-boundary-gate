@@ -158,6 +158,14 @@ exit {code}
                     ("coverage-incomplete",),
                 )
 
+    def test_a_change_with_no_known_domain_cannot_be_covered_and_does_not_raise(self):
+        mapping = platform_validation._DOMAIN_FOR_ACTION
+        saved = dict(mapping)
+        self.addCleanup(lambda: (mapping.clear(), mapping.update(saved)))
+        del mapping["remove-endpoint"]
+        result = self.run_prover(self.prover())
+        self.assertEqual(self.reasons(result), ("coverage-incomplete",))
+
     def test_a_missing_wrong_or_special_prover_is_refused_before_it_runs(self):
         path = self.prover()
         wrong = self.run_prover(path, executable_digest="sha256:" + "0" * 64)

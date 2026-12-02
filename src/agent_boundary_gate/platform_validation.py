@@ -201,7 +201,9 @@ def _read_pass(
     )
     if report.get("result") != "within_boundary":
         return result(("result-mismatch",), listed)
-    needed = {_DOMAIN_FOR_ACTION[c.action] for c in artifact.changes}
+    # An action with no known domain cannot be shown covered, so it fails the check below
+    # instead of raising; the change vocabulary is closed today but may grow.
+    needed = {_DOMAIN_FOR_ACTION.get(c.action) for c in artifact.changes}
     if not needed <= set(listed):
         return result(("coverage-incomplete",), listed)
     return result((), listed)
