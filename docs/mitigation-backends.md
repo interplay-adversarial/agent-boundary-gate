@@ -160,7 +160,8 @@ content does not match its digest, or exceeds 64 KiB, cannot be constructed at a
   dispatch](verification.md#planning-the-rerun) are built; nothing starts the run. That needs a
   rig with the changed policy applied.
 - **Pin-verified loading** of third-party backends. The shipped backend is in the package;
-  nothing is imported by name or discovered.
+  nothing is imported by name or discovered. A render-only third-party backend will run in a
+  separate locked environment behind a subprocess ([ADR-0007](adr/0007-pluggable-mitigation-and-advisory-backends.md)); that loader is not built.
 - **Applying the change.** Out of scope on purpose. A person or an applier script the
   operator owns does it, and [what it must do and how Gate treats it](applying-mitigations.md)
   is written down.
