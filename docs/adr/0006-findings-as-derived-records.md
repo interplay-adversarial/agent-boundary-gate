@@ -92,6 +92,8 @@ findings stay `no-candidate` until a guardrails backend exists.
 Work items: FIND-01 (derivation and contract), FIND-02 (event ledger), CTRL-01
 (catalog and selector), tracked in the [improvement roadmap](../improvement-roadmap.md).
 
-Open: whether the receipt approach fits the event ledger; the source of risk reference
+Settled in FIND-02 ([guide](../finding-ledger.md)): the event ledger reuses the receipt signing approach (Ed25519 over canonical JSON, separate domain) but not the challenge-response verifier, which is for live brokers.
+
+Open: the source of risk reference
 identifiers; the first catalog entries (denied egress is the obvious seed); retention
 and privacy of the event log.

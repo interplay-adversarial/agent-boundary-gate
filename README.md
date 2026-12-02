@@ -243,7 +243,8 @@ explicit monitor admission, lease recovery and deployment limits.
 function is [documented separately](docs/findings.md), as is the
 [control catalog](docs/control-catalog.md) that selects candidates for them and the
 [mitigation renderer](docs/mitigation-backends.md) that turns a candidate into a reviewable policy change,
-and the [rerun verification](docs/verification.md) that decides whether a change fixed the finding.
+the [rerun verification](docs/verification.md) that decides whether a change fixed the finding,
+and the signed [finding ledger](docs/finding-ledger.md) that records what happened to it.
 Accepted, only partly implemented: [pluggable mitigation and advisory backends](docs/adr/0007-pluggable-mitigation-and-advisory-backends.md).
 Proposed: the [gated adversary-framework lab](docs/adr/0008-adversary-framework-lab-replay.md).
 

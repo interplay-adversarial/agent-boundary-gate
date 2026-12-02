@@ -2,8 +2,9 @@
 
 `derive_findings` turns the confirmed violations of one gate decision into `finding/1`
 records ([ADR-0006](adr/0006-findings-as-derived-records.md)). It is a library function
-with no CLI command, storage or lifecycle ledger yet. It cannot change a decision, and a
-finding never makes a release eligible.
+with no CLI command or storage; later lifecycle events are recorded in the
+[finding ledger](finding-ledger.md). It cannot change a decision, and a finding never makes a
+release eligible.
 
 ```python
 from agent_boundary_gate.findings import derive_findings
