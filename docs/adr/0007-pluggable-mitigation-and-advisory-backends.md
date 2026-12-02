@@ -96,6 +96,18 @@ outside Gate, and Gate treats what it reports as operator-asserted
 ([guide](../applying-mitigations.md)). A backend Gate loads renders only and makes no
 network calls.
 
-Open: whether third-party
-backends that only render need a stronger isolation tier than the red-team worker's; and
-where backend pins are published.
+Settled: a third-party backend that only renders runs in a separate, locked environment,
+not in Gate's own process or environment. The environment is built from the backend's
+pinned package and version with locked, hash-checked dependencies, and Gate talks to it
+through a subprocess, passing the intent in and reading a bounded artifact out. The
+subprocess receives no Gate keys and no inherited credentials. Gate treats its output as
+untrusted data, which must still pass `validate()` and a verification run. This is a
+stronger tier than loading a backend in process, and the same kind of separation the
+red-team worker uses.
+
+Not built. The loader, the subprocess protocol and the manifest format are future work, to
+start when someone supplies a third-party backend to onboard. Two points are left for that
+work: how the subprocess is kept off the network (Gate on its own cannot stop a process
+opening a socket, so this needs an operating system or container control that the build
+must name and test), and where backend pins are published. Until decided, publish them in
+the Gate repository, reviewed like any other change.
