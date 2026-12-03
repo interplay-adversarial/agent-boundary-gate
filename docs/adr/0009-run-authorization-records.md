@@ -1,0 +1,182 @@
+# ADR-0009: Run authorization records are issued by the gate
+
+Status: proposed, design only. Nothing in this ADR is built, and it does not authorize
+sending traffic to any target. Date: 2026-12-03.
+
+Interplay's load runner
+([Interplay ADR-0001](https://github.com/interplay-adversarial/interplay/blob/main/docs/adr/0001-load-runner-for-aggressive-tempo.md))
+will refuse to send machine-speed traffic unless it holds a signed record that names the
+target, a time window and the ceilings. It decided that this gate issues the record and
+Interplay only verifies it, with a key that is not the finding ledger's recorder or
+approver key. [ADR-0008](0008-adversary-framework-lab-replay.md) already needs "the
+authorization record" for a real adversary-framework replay. This ADR defines what that
+record is, who may sign it, how a request becomes a record, and how issuance is recorded.
+
+The record is a statement by an operator, approved through this gate. It is not proof that
+the operator owns or may test the target. Nothing here can establish that, and the
+documentation that ships with the feature must say so in the same words.
+
+## Decision
+
+**1. One record kind, a closed set of purposes.** `run-authorization/1` is a signed,
+immutable record with a `purpose` that is `load` today and may gain `adversary-lab` when
+ADR-0008 is accepted. Adding a purpose is a reviewed schema change. A verifier refuses a
+purpose it was not built for, so a `load` record cannot be presented for a lab run.
+
+Fields (all signed, undeclared fields rejected):
+
+| Field | Meaning |
+| --- | --- |
+| `authorization_id` | Opaque random 128-bit id. The value Interplay puts in `X-Interplay-Authorization` and a later `detection` observation joins on. |
+| `run_id` | Opaque id of the one run this record covers. A record is for one run. |
+| `purpose` | `load` (closed vocabulary). |
+| `origin` | Scheme, host and port of the target, exactly. No path, no query, no userinfo, no wildcard, no host list. |
+| `not_before`, `not_after` | Timezone-aware, normalized to UTC. `not_after - not_before` is at most 3600 seconds. |
+| `ceilings` | `max_concurrency`, `max_requests_per_second`, `max_requests`. For `load` only. |
+| `identity` | `default` or `pooled`. `pooled` is how a run is allowed to change its user agent. |
+| `requester`, `approver` | Identities from the issuer's registry (decision 3). |
+| `approval_mode` | `separate` or `self` (decision 3). Signed, so a verifier and the run manifest can see it. |
+| `request_digest` | Digest of the request document the approval covered. |
+| `key_id`, `issued_at` | Which pinned key signed, and when. `issued_at` is not in the future. |
+
+The signature domain is `agent-boundary-gate/run-authorization/1` followed by a NUL byte,
+then the gate's existing canonical JSON (sorted, compact UTF-8; project-specific, not RFC
+8785). Ed25519 only. The envelope carries no public key. A record is at most 16 KiB.
+
+**2. A new key role, `authorizer`.** The authorizer key signs run authorizations and nothing
+else. It is not a recorder key and not an approver key of the
+[finding ledger](../finding-ledger.md), and one identity cannot hold the authorizer role and
+either ledger role. The registries are separate, as lifecycle-receipt readiness and cleanup
+registries are in [ADR-0003](0003-authenticated-lifecycle-receipts.md). The reason is blast
+radius: a key that can accept a risk must not be able to mint permission to load a target,
+and the reverse.
+
+**3. Request, approval, issuance.** Three steps, each its own typed document.
+
+1. A *request* names the fields above except the ids and signature. Its digest is
+   `request_digest`.
+2. An *approval* is signed by an approver identity over the request digest. The approver
+   must differ from the requester (`approval_mode: separate`).
+3. *Issuance* is a pure function that takes the request, the approval, the issuer's trusted
+   registry, the authorizer key and the time, checks the approval, and signs the record. It
+   reads no file, opens no socket and reads no clock, like the finding ledger library.
+
+For a single-operator lab, a policy flag in the issuer's configuration permits the requester
+to approve their own request. The record then says `approval_mode: self`. This is allowed
+and visible, never silent. A verifier refuses `self` unless its operator configuration
+accepts it, and the Interplay manifest reports the mode. It is the weakest mode, and the
+documentation says it only shows that someone chose to run, not that anyone else agreed.
+
+**4. Issuance limits.** The issuer refuses a request when: the origin is not canonical, the
+window is longer than 3600 seconds or starts more than 24 hours ahead, any ceiling is above
+the gate's own ceiling table, the purpose is unknown, or the requester or approver is not in
+its registry. The gate's ceiling table starts at the values William set for Interplay on
+2026-12-03 (4 concurrent, 8 requests per second, 100 requests per run). Interplay enforces
+the same numbers in its own code, so neither side depends on the other being correct.
+Raising a ceiling is a reviewed change in both repositories.
+
+**5. Issuance is recorded in an authorization ledger.** The finding ledger is keyed on a
+finding, and a run authorization has none, so this is a second ledger with the same design:
+signed, append-only events, each carrying the previous event's digest and a sequence number,
+time never running backwards, and a `LedgerError` with allowlisted reasons that never echo
+content. Events:
+
+| Event | Meaning |
+| --- | --- |
+| `issued` | The record's digest, `authorization_id`, `run_id`, origin and window. Written by the issuer in the same step as issuance. |
+| `run-reported` | The digest of the Interplay run manifest for that run, recorded by a recorder identity afterwards. Optional. It lets a reader tie a run's outcome to its authorization. |
+
+The ledger is a library over data. It never holds a private key, reads no clock and applies
+nothing. It records no finding events and is never an input to `evaluate()`. Truncation is not
+detectable from the chain alone, as with the finding ledger, so the head digest should be
+published elsewhere if that matters.
+
+**6. No revocation in version 1.** Interplay verifies offline and cannot consult a list at run
+time, and a revocation nobody can enforce misleads. The bound on a bad record is its window
+(at most one hour) and the in-run stop. If a key is compromised, remove its pin from the
+verifier configuration, which stops all records from it. Revocation can be added later with a
+signed list that the verifier is given, as a separate decision.
+
+**7. Verification is by pinned key, offline, with shared test vectors.** A verifier is given a
+map of `key_id` to Ed25519 public key. It checks size, schema, signature domain, signature,
+that `key_id` is pinned for the authorizer role, `issued_at` not in the future, the window
+(`not_before` inclusive, `not_after` exclusive, no clock skew grace), `purpose`, `origin`
+against the target, `run_id` against the run, and `ceilings` against the run's envelope, in
+that order, and fails with a fixed reason code. It never learns a key from the record.
+
+Interplay must not import this repository, so the contract is a schema and a vector file.
+This repository exports the JSON Schema to `schemas/authorizations/1.0/` and a set of signed
+vectors, valid and invalid, produced with a throwaway key. Interplay copies them into its
+tests with a recorded digest. A change to either side shows up as a vector failure, not as
+drift found later.
+
+**8. Key custody and rotation.** The authorizer private key is held by whoever runs
+issuance. It is not on a rig, in CI, in an Interplay environment, in the repository or in an
+image. Nothing in this repository stores or generates a production key. Tests generate a
+throwaway key per test. Rotation is a new `key_id` pinned alongside the old one, then the old
+pin removed. Where the key lives (a file with permissions the issuer checks, or an operator
+tool) is an open question below.
+
+## Alternatives considered
+
+| Alternative | Why not |
+| --- | --- |
+| Reuse the ledger approver key | A key that can accept a risk could then permit load on a target. Roles stay separate. |
+| An online issuing service | Adds a network surface and keeps the key online. A library function and a person at a prompt do the job for now. |
+| Interplay issues its own records | Decided against in Interplay ADR-0001: the tool being constrained must not mint its own permission. |
+| Operator signs with an existing SSH or GPG key | Possible later behind a signer interface. It would add key formats and trust stores the verifier does not have. Ed25519 with a pinned key is the smaller thing to get right. |
+| No ledger, only a signed file | Nothing to join a later detection observation to, and no audit of what was issued. |
+| Revocation list in version 1 | Cannot be enforced offline. See decision 6. |
+
+## Consequences
+
+An operator can no longer start machine-speed traffic from Interplay without a record that a
+named approver signed off, bound to one origin, one run and a short window, and the gate has
+an audit chain of what it issued. The cost is a second ledger, a new key role to manage, a
+shared vector file that both repositories must keep in step, and a ceremony that a solo
+operator will find heavy (`self` mode softens it without hiding it).
+
+The record proves little about the world. It cannot show that the target's owner agreed. It
+cannot stop a person who has the authorizer key, or a person who edits Interplay's code. It
+narrows accident and drift, not intent.
+
+## Work not done
+
+| Job | Size |
+| --- | --- |
+| Models: request, approval, record, ceilings table, reason codes | S |
+| Issuance function and registry (roles exclusive across ledger and authorizer) | M |
+| Authorization ledger (events, chain, `LedgerError` reasons) | M |
+| Schema export to `schemas/authorizations/1.0/` and signed vectors, with a digest | S |
+| Documentation: issuing, key custody, `self` mode, what a record does not prove | S |
+| Command-line wrapper for request, approve and issue | S, after the library |
+| Adopting the record for `adversary-lab` (ADR-0008) | S, when ADR-0008 is accepted |
+| `detection` track join on `authorization_id` | M, later, own decision |
+
+## Verification plan
+
+- Every refusal has a test: wrong domain, bad signature, unknown or unpinned `key_id`, a
+  key pinned for another role, an identity holding two roles, window too long, window not yet
+  open, window closed at the exact `not_after`, `issued_at` in the future, origin differing
+  in scheme, host or port, a path or userinfo in the origin, ceiling above the table, unknown
+  purpose, oversize record, undeclared field.
+- Approval: the approver equals the requester without `self` configured, an approval over a
+  different request digest, an approval from an unknown identity.
+- Ledger: edit, remove, reorder, repeat, time going backwards, an `issued` event that
+  disagrees with the record, a duplicate `authorization_id`.
+- Mutation checks on the signature check, the window comparison, the origin comparison, the
+  ceiling comparison and the role exclusivity, so a weakened check fails a test.
+- The vector file verifies with this repository's verifier, and a copy verifies in
+  Interplay's tests.
+
+## Open questions
+
+1. **Where the authorizer key lives.** A file the issuer refuses unless it has owner-only
+   permissions is the simplest. An operating-system keychain or a hardware key is stronger.
+   Proposal: start with the file check, and keep issuance a function that takes a key
+   object so another source can be added without changing the record.
+2. **`self` approval default.** Proposal: off by default and enabled only in the issuer's
+   configuration, as above. William is the only operator today, so this will be turned on in
+   practice, which is why the mode is signed and shown.
+3. **Is `run-reported` needed in version 1?** It is cheap, but nothing reads it until the
+   `detection` track exists. Proposal: include the event type, build the writer later.

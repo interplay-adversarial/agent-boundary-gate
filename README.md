@@ -247,6 +247,7 @@ the [rerun verification](docs/verification.md) that decides whether a change fix
 and the signed [finding ledger](docs/finding-ledger.md) that records what happened to it.
 Accepted, only partly implemented: [pluggable mitigation and advisory backends](docs/adr/0007-pluggable-mitigation-and-advisory-backends.md).
 Proposed: the [gated adversary-framework lab](docs/adr/0008-adversary-framework-lab-replay.md).
+Proposed: [run authorization records](docs/adr/0009-run-authorization-records.md), the signed permission Interplay's load runner will require.
 
 See the [prioritized improvement roadmap](docs/improvement-roadmap.md) for acceptance
 criteria, implementation status and qualification blockers.
