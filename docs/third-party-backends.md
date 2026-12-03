@@ -67,20 +67,29 @@ Until it exists, Gate should not load backends it did not ship.
 ## What a pin is
 
 A pin fixes exactly which code and which dependencies a backend is, so a change to any of
-them is visible and has to be reviewed. Gate already uses this for the red-team worker. Its
-pin is [`_pins/red-team.json`](../src/agent_boundary_gate/_pins/red-team.json) and has the
-shape:
+them is visible and has to be reviewed. Gate already uses this for the red-team worker. The
+file is `src/agent_boundary_gate/_pins/red-team.json` in this repository (tracked, and
+shipped inside the package). It has five keys: `repository`, `commit`, `python`, `packages`
+and `files`. A trimmed copy, with the `repository` URL and most entries left out:
 
-```text
-repository   the source repository
-commit       the immutable revision
-python       the interpreter version
-packages     each installed package and its exact version
-files        a SHA-256 for each source file that runs
+```json
+{
+  "commit": "ba848bc3fc1dc7fff47861a798c87deb338c37e0",
+  "python": [3, 14, 7],
+  "packages": {
+    "data-designer": "0.9.7",
+    "pyarrow": "24.0.0",
+    "pydantic": "2.14.0"
+  },
+  "files": {
+    "interplay/__init__.py": "sha256:a70691fdc9a251adb62f1f2b8d40292c76c282834150279484fa862feb0b2ad2",
+    "interplay/assessment/runner.py": "sha256:3ccab03fa9f66d366c1126cfe99cde8f09f6df6f82a1a83db4b5c4c04582743a"
+  }
+}
 ```
 
 Before the worker is admitted, Gate checks the installed environment against this pin and
-refuses on a difference.
+refuses on a difference. The full file lists a digest for every source file that runs.
 
 A pin does not show that the code is safe. It shows that the code is the code someone
 reviewed. Trust comes from the review, and containment comes from the sandbox.
