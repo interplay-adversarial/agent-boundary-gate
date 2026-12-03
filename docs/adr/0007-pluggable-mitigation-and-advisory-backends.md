@@ -101,13 +101,18 @@ not in Gate's own process or environment. The environment is built from the back
 pinned package and version with locked, hash-checked dependencies, and Gate talks to it
 through a subprocess, passing the intent in and reading a bounded artifact out. The
 subprocess receives no Gate keys and no inherited credentials. Gate treats its output as
-untrusted data, which must still pass `validate()` and a verification run. This is a
-stronger tier than loading a backend in process, and the same kind of separation the
-red-team worker uses.
+untrusted data, which must still pass `validate()` and a verification run. This is the
+separation the red-team worker has: a separate environment, a pin check and restricted
+credentials. That worker is not network-restricted, because it must reach model endpoints.
 
-Not built. The loader, the subprocess protocol and the manifest format are future work, to
-start when someone supplies a third-party backend to onboard. Two points are left for that
-work: how the subprocess is kept off the network (Gate on its own cannot stop a process
-opening a socket, so this needs an operating system or container control that the build
-must name and test), and where backend pins are published. Until decided, publish them in
-the Gate repository, reviewed like any other change.
+Gate cannot keep a subprocess off the network. Doing so needs a control outside Gate, and
+the intended future change is to run the backend inside a sandboxed environment, for example
+an OpenShell sandbox with no network destinations. That is not built or tried.
+
+Not built, so third-party backends are not supported today. The pin manifest and verifier,
+environment builder, subprocess protocol, sandboxed runner, backend identity in events,
+conformance kit and author guide are listed as undone jobs in
+[Third-party mitigation backends](../third-party-backends.md), with an illustrative pin and
+configuration. Work starts when someone supplies a backend to onboard. Pins are to be
+published in the Gate repository, reviewed like any other change, unless that is decided
+otherwise.
