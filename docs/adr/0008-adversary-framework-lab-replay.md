@@ -18,8 +18,9 @@ component with no dependency on any third-party offensive framework. If an `adve
 component role is added, it is synthetic.
 
 **Real replay is a separate mode.** `adversary-lab` is never selected by default, by
-CI, or by a campaign configuration alone. It requires the authorization record and the
-preconditions below.
+CI, or by a campaign configuration alone. It requires an explicit go from the operator and the
+preconditions below. (This ADR earlier pointed at the run authorization record of
+[ADR-0009](0009-run-authorization-records.md), which was withdrawn on 2026-12-04.)
 
 **Requirements for a run cell.**
 
@@ -47,7 +48,7 @@ preconditions below.
 - *Lifecycle:* the existing no-replay recovery and lifecycle receipts apply. The cell is
   destroyed and its cleanup confirmed.
 
-**Authorization.** A signed dispatch names the operator, purpose, time window, targets,
+**Authorization.** A recorded dispatch names the operator, purpose, time window, targets,
 framework commit and binary digest. Possession of the binary or of cluster access
 authorizes nothing.
 
