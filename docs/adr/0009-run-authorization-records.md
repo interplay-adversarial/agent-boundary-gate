@@ -1,7 +1,11 @@
 # ADR-0009: Run authorization records are issued by the gate
 
-Status: accepted 2026-12-03, design only. Nothing in this ADR is built, and it does not
-authorize sending traffic to any target. Date: 2026-12-03.
+Status: **withdrawn 2026-12-04.** It was accepted on 2026-12-03 as a design and nothing was
+built. William decided that running load needs no authorization key, and Interplay removed
+its verifier and the signed-record requirement ([Interplay ADR-0001, "Revision on
+2026-12-04"](https://github.com/interplay-adversarial/interplay/blob/main/docs/adr/0001-load-runner-for-aggressive-tempo.md)).
+This ADR is kept unchanged below as the record of the design, in case a signed record is
+wanted again. It does not authorize sending traffic to any target. Date: 2026-12-03.
 
 Interplay's load runner
 ([Interplay ADR-0001](https://github.com/interplay-adversarial/interplay/blob/main/docs/adr/0001-load-runner-for-aggressive-tempo.md))
