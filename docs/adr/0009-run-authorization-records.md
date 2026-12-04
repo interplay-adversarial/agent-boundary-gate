@@ -67,8 +67,15 @@ and visible, never silent. A verifier refuses `self` unless its operator configu
 accepts it, and the Interplay manifest reports the mode. It is the weakest mode, and the
 documentation says it only shows that someone chose to run, not that anyone else agreed.
 
+In `self` mode there is no separate approval signature. A second signature would need a
+second key and a second prompt from the same person, which adds ceremony and no assurance.
+The approval is the operator's attended issuance (decision 8): the request digest is signed
+into the record, `approval_mode: self` says what happened, and the passphrase prompt is the
+act of approving. `separate` mode keeps the signed approval from a distinct approver identity.
+
 **4. Issuance limits.** The issuer refuses a request when: the origin is not canonical, the
-window is longer than 3600 seconds or starts more than 24 hours ahead, any ceiling is above
+window is longer than 3600 seconds, starts more than 24 hours ahead or more than 5 minutes
+before `issued_at`, any ceiling is above
 the gate's own ceiling table, the purpose is unknown, or the requester or approver is not in
 its registry. The gate's ceiling table starts at the values William set for Interplay on
 2026-12-03 (4 concurrent, 8 requests per second, 100 requests per run). Interplay enforces
@@ -112,9 +119,11 @@ drift found later.
 
 **8. Key custody, signers and rotation.** The authorizer private key is used only when a
 record is issued, and never where the run happens. It is not on a rig, in CI, in an Interplay
-environment, in a pod, in the repository or in an image. Nothing in this repository stores or
-generates a production key. Tests generate a throwaway key per test. Rotation is a new
-`key_id` pinned alongside the old one, then the old pin removed.
+environment, in a pod, in the repository or in an image. Nothing in this repository stores a
+production key, and no CI job or test creates one. The operator's own `init` command (decision
+10) may generate one on the operator's machine, at a path the operator names, and prints only
+the public part. Tests generate a throwaway key per test. Rotation is a new `key_id` pinned
+alongside the old one, then the old pin removed.
 
 Issuance takes a *signer*, not key bytes: an object with a `key_id` and a `sign(message)`
 method. The record and the verifier do not change with the signer. The signer shipped first is
@@ -124,10 +133,11 @@ work tree, and it reads the passphrase only from an interactive terminal, never 
 environment variable or an argument. With this signer the issue command refuses to run without
 a terminal, so a script or an agent cannot issue a record unattended. Another signer sets its
 own rule for what makes issuance attended, and none may lower the approval requirement of
-decision 3: a human approver's signed approval is what an unattended issuer still needs. A signer backed by a remote service that
-signs without releasing the key (a Vault transit key, a cloud key service, a hardware key) can
-be added without changing the record, when a provider with Ed25519 support is chosen. Each is
-its own decision and its own test, and none is built now.
+decision 3: a human approver's signed approval is what an unattended issuer still needs. A
+signer backed by a remote service that signs without releasing the key (a Vault transit key, a
+cloud key service, a hardware key) can be added without changing the record, when a provider
+with Ed25519 support is chosen. Each is its own decision and its own test, and none is built
+now.
 
 **9. Running in a Kubernetes pod.** The run may happen in a pod, a Job or a lab rig. Issuance
 happens outside it, and the pod receives only data:
@@ -149,6 +159,27 @@ admin controls. The record does not defend against a cluster admin, and the docu
 must say so. Issuing from inside the cluster is not ruled out, but it needs a remote signer
 (above) and a human approver outside the pod. An in-cluster issuer that approves its own
 requests would be `approval_mode: self`, which the verifier refuses unless configured.
+
+**10. The operator flow is two commands and one prompt.** Holding the key must not make a run
+harder to start than the risk justifies, so the command line does the ceremony.
+
+- `init`, once. Generates the key pair, writes the encrypted private file with the checks of
+  decision 8, registers the operator in the issuer's configuration with `self` approval on,
+  and prints the pin: the `key_id` and public key, as a ready-to-apply ConfigMap snippet and as
+  a pins file. Refuses to overwrite an existing key.
+- `issue`, once per run. Needs only the origin and the `run_id`. Defaults: purpose `load`,
+  the gate's ceiling table values, identity `default`, a 30-minute window that starts 30
+  seconds before issuance (so a pod whose clock runs a little behind does not refuse the
+  record, and still inside the 5-minute limit of decision 4), and the operator as requester and
+  approver. Every default can be overridden but never above the limits. It asks for the
+  passphrase once, signs, appends the `issued` event, writes the record to a file, and prints
+  the exact mount snippet for a pod and the flags for a local run.
+- `check`, optional. Verifies a record against a pins file, an origin and a run id with the
+  same reason codes the verifier uses, so a bad record is found before the run starts.
+
+The prompt is the only attended step. There is no second approval, no request file to write
+and no ledger command to run. Nothing here lowers a limit: the window, the origin, the
+ceilings and the key checks are the same as in `separate` mode.
 
 ## Alternatives considered
 
@@ -185,7 +216,7 @@ narrows accident and drift, not intent.
 | Authorization ledger (events, chain, `LedgerError` reasons) | M |
 | Schema export to `schemas/authorizations/1.0/` and signed vectors, with a digest | S |
 | Documentation: issuing, key custody, `self` mode, what a record does not prove | S |
-| Command-line wrapper for request, approve and issue | S, after the library |
+| Command line: `init`, `issue`, `check` (decision 10), plus a `separate`-mode request and approve pair | M, after the library |
 | Adopting the record for `adversary-lab` (ADR-0008) | S, when ADR-0008 is accepted |
 | `detection` track join on `authorization_id` | M, later, own decision |
 
@@ -210,6 +241,10 @@ narrows accident and drift, not intent.
 - Pod shape: the verifier works from read-only files and a `run_id` alone, with no network and
   no writable path. A scan fails the build if a private-key block appears in the Interplay
   image, its tests (other than generated throwaway keys) or its example manifests.
+- Flow: `issue` with defaults produces a record the verifier accepts. A pod clock 20 seconds
+  behind still passes, one 5 minutes behind is refused. A default never exceeds a limit. `init`
+  refuses to overwrite a key, and its output contains no private key bytes. `issue` without a
+  terminal is refused with the file signer.
 - `run-reported`: a second event for one authorization, one before `issued`, and a digest
   that is not 64 hex characters are each refused.
 
@@ -224,6 +259,9 @@ narrows accident and drift, not intent.
    the record and shown in the run manifest.
 3. **`run-reported`.** The event type is defined in version 1 (decision 5). The writer is built
    when the `detection` track exists.
+4. **Holding a key.** Asked why the operator should keep a key at all, William decided to keep
+   it and make it effortless. Decision 10 is the result: `init` once, `issue` per run with one
+   passphrase prompt, `self` approval without a second signature.
 
 ## Open questions
 
