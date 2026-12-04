@@ -121,8 +121,10 @@ method. The record and the verifier do not change with the signer. The signer sh
 an encrypted Ed25519 key file (PKCS8, passphrase-protected). The issuer refuses it unless the
 file is owned by the user, has owner-only permissions, is not a symlink and is not inside a git
 work tree, and it reads the passphrase only from an interactive terminal, never from an
-environment variable or an argument. The issue command refuses to run without a terminal, so a
-script or an agent cannot issue a record unattended. A signer backed by a remote service that
+environment variable or an argument. With this signer the issue command refuses to run without
+a terminal, so a script or an agent cannot issue a record unattended. Another signer sets its
+own rule for what makes issuance attended, and none may lower the approval requirement of
+decision 3: a human approver's signed approval is what an unattended issuer still needs. A signer backed by a remote service that
 signs without releasing the key (a Vault transit key, a cloud key service, a hardware key) can
 be added without changing the record, when a provider with Ed25519 support is chosen. Each is
 its own decision and its own test, and none is built now.
