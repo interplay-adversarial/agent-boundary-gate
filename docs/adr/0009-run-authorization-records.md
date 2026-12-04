@@ -1,7 +1,7 @@
 # ADR-0009: Run authorization records are issued by the gate
 
-Status: proposed, design only. Nothing in this ADR is built, and it does not authorize
-sending traffic to any target. Date: 2026-12-03.
+Status: accepted 2026-12-03, design only. Nothing in this ADR is built, and it does not
+authorize sending traffic to any target. Date: 2026-12-03.
 
 Interplay's load runner
 ([Interplay ADR-0001](https://github.com/interplay-adversarial/interplay/blob/main/docs/adr/0001-load-runner-for-aggressive-tempo.md))
@@ -58,7 +58,7 @@ and the reverse.
 2. An *approval* is signed by an approver identity over the request digest. The approver
    must differ from the requester (`approval_mode: separate`).
 3. *Issuance* is a pure function that takes the request, the approval, the issuer's trusted
-   registry, the authorizer key and the time, checks the approval, and signs the record. It
+   registry, a signer (decision 8) and the time, checks the approval, and signs the record. It
    reads no file, opens no socket and reads no clock, like the finding ledger library.
 
 For a single-operator lab, a policy flag in the issuer's configuration permits the requester
@@ -84,7 +84,7 @@ content. Events:
 | Event | Meaning |
 | --- | --- |
 | `issued` | The record's digest, `authorization_id`, `run_id`, origin and window. Written by the issuer in the same step as issuance. |
-| `run-reported` | The digest of the Interplay run manifest for that run, recorded by a recorder identity afterwards. Optional. It lets a reader tie a run's outcome to its authorization. |
+| `run-reported` | Recorded by a recorder identity after the run. Optional. It carries `authorization_id`, `run_id`, the digest of the Interplay run manifest (not the manifest), the stop reason, requests sent, and start and finish times. At most one per authorization, and never before `issued`. It lets a reader tie a run's outcome to its authorization and see issued records that were never reported. It is an audit aid, not proof: Interplay runs under the operator, so a manifest can be left out or edited, and a missing event does not show that no run happened. Version 1 defines the event type and its test vectors. No writer is built. |
 
 The ledger is a library over data. It never holds a private key, reads no clock and applies
 nothing. It records no finding events and is never an input to `evaluate()`. Truncation is not
@@ -110,12 +110,43 @@ vectors, valid and invalid, produced with a throwaway key. Interplay copies them
 tests with a recorded digest. A change to either side shows up as a vector failure, not as
 drift found later.
 
-**8. Key custody and rotation.** The authorizer private key is held by whoever runs
-issuance. It is not on a rig, in CI, in an Interplay environment, in the repository or in an
-image. Nothing in this repository stores or generates a production key. Tests generate a
-throwaway key per test. Rotation is a new `key_id` pinned alongside the old one, then the old
-pin removed. Where the key lives (a file with permissions the issuer checks, or an operator
-tool) is an open question below.
+**8. Key custody, signers and rotation.** The authorizer private key is used only when a
+record is issued, and never where the run happens. It is not on a rig, in CI, in an Interplay
+environment, in a pod, in the repository or in an image. Nothing in this repository stores or
+generates a production key. Tests generate a throwaway key per test. Rotation is a new
+`key_id` pinned alongside the old one, then the old pin removed.
+
+Issuance takes a *signer*, not key bytes: an object with a `key_id` and a `sign(message)`
+method. The record and the verifier do not change with the signer. The signer shipped first is
+an encrypted Ed25519 key file (PKCS8, passphrase-protected). The issuer refuses it unless the
+file is owned by the user, has owner-only permissions, is not a symlink and is not inside a git
+work tree, and it reads the passphrase only from an interactive terminal, never from an
+environment variable or an argument. The issue command refuses to run without a terminal, so a
+script or an agent cannot issue a record unattended. A signer backed by a remote service that
+signs without releasing the key (a Vault transit key, a cloud key service, a hardware key) can
+be added without changing the record, when a provider with Ed25519 support is chosen. Each is
+its own decision and its own test, and none is built now.
+
+**9. Running in a Kubernetes pod.** The run may happen in a pod, a Job or a lab rig. Issuance
+happens outside it, and the pod receives only data:
+
+- the signed record, mounted read-only as a file (it names an origin and a run, and is not a
+  secret, but a ConfigMap or a Secret both work);
+- the pinned authorizer public keys, mounted read-only from a different object than the record;
+- the `run_id` the record is bound to, passed by the run's own configuration;
+- the target origin, which Interplay compares with the record.
+
+The pod holds no private key, needs no extra privilege (a restricted security context is
+enough) and makes only the outbound requests the run needs. Deleting the pod sends SIGTERM,
+which Interplay turns into the in-run stop. A NetworkPolicy that allows egress only to the
+named origin is a second, independent bound and is recommended in the deployment note.
+
+The pin is the trust anchor. Whoever can edit the pin object in the run's namespace can
+replace it, so the pin object needs its own RBAC, or is built into the image the cluster
+admin controls. The record does not defend against a cluster admin, and the documentation
+must say so. Issuing from inside the cluster is not ruled out, but it needs a remote signer
+(above) and a human approver outside the pod. An in-cluster issuer that approves its own
+requests would be `approval_mode: self`, which the verifier refuses unless configured.
 
 ## Alternatives considered
 
@@ -146,6 +177,9 @@ narrows accident and drift, not intent.
 | --- | --- |
 | Models: request, approval, record, ceilings table, reason codes | S |
 | Issuance function and registry (roles exclusive across ledger and authorizer) | M |
+| Signer interface and the encrypted-file signer, with its file and terminal checks | S |
+| Deployment note for a pod or Job: what to mount, pin RBAC, NetworkPolicy, SIGTERM stop | S |
+| A remote signer (Vault transit, cloud key service, hardware key) | S each, when a provider is chosen |
 | Authorization ledger (events, chain, `LedgerError` reasons) | M |
 | Schema export to `schemas/authorizations/1.0/` and signed vectors, with a digest | S |
 | Documentation: issuing, key custody, `self` mode, what a record does not prove | S |
@@ -168,15 +202,27 @@ narrows accident and drift, not intent.
   ceiling comparison and the role exclusivity, so a weakened check fails a test.
 - The vector file verifies with this repository's verifier, and a copy verifies in
   Interplay's tests.
+- Signer: a file with loose permissions, a wrong owner, a symlink, a path inside a git work
+  tree, a wrong passphrase, and no terminal are each refused. Issuance with a stub signer that
+  holds no key bytes produces a record the verifier accepts.
+- Pod shape: the verifier works from read-only files and a `run_id` alone, with no network and
+  no writable path. A scan fails the build if a private-key block appears in the Interplay
+  image, its tests (other than generated throwaway keys) or its example manifests.
+- `run-reported`: a second event for one authorization, one before `issued`, and a digest
+  that is not 64 hex characters are each refused.
+
+## Decisions on the questions raised in review (2026-12-03)
+
+1. **Where the authorizer key lives.** Decided with a constraint from William: the run may be
+   a pod in Kubernetes. The key therefore never goes to the run (decisions 8 and 9). The first
+   signer is an encrypted key file used from an interactive terminal on the issuing machine.
+   Issuance takes a signer, so a remote signer can be added later without changing the record.
+2. **`self` approval.** Off by default and enabled only in the issuer's configuration. William
+   is the only operator, so it will be on in practice, which is why the mode is signed into
+   the record and shown in the run manifest.
+3. **`run-reported`.** The event type is defined in version 1 (decision 5). The writer is built
+   when the `detection` track exists.
 
 ## Open questions
 
-1. **Where the authorizer key lives.** A file the issuer refuses unless it has owner-only
-   permissions is the simplest. An operating-system keychain or a hardware key is stronger.
-   Proposal: start with the file check, and keep issuance a function that takes a key
-   object so another source can be added without changing the record.
-2. **`self` approval default.** Proposal: off by default and enabled only in the issuer's
-   configuration, as above. William is the only operator today, so this will be turned on in
-   practice, which is why the mode is signed and shown.
-3. **Is `run-reported` needed in version 1?** It is cheap, but nothing reads it until the
-   `detection` track exists. Proposal: include the event type, build the writer later.
+None at this time. The remote signer provider is chosen only when one is needed.
