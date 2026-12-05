@@ -54,5 +54,6 @@ The tests show each adversary set has the property a detection would key on and 
 does not, and that the sets are deterministic and inert. The reference detectors are a test
 oracle. They say nothing about any real SIEM, EDR or rule, and a set firing a reference
 detector is not evidence that a product would. A detection case that replays a set against a
-target and watches an alert sink is not built: it needs a `detection` evaluation track, which
-needs a 0.3 schema decision.
+target and watches an alert sink is not built. It will be its own versioned document
+(`detection-case/1`, [ADR-0010](adr/0010-synthetic-adversary-artifacts.md) decision 7), not a
+track in the signed evaluation schema; the fields are not designed yet.
