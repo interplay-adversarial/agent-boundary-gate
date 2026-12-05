@@ -132,7 +132,8 @@ the macOS `hidden` flag, and that file is how the editable install is found. We 
 return after clearing it, in a checkout under `~/Documents`, a folder that a cloud file provider
 manages there (`xattr ~/Documents` lists `com.apple.file-provider-domain-id`), so
 `chflags -R nohidden .venv` is only a stopgap. The lasting fix is to keep the environment
-outside the synced folder: set `UV_PROJECT_ENVIRONMENT` to such a path before `uv sync`.
+outside the synced folder: export `UV_PROJECT_ENVIRONMENT` to such a path in your shell
+profile, so every `uv sync` and `uv run` uses it (uv reads it on each call).
 A package-manager Rust ahead of the pinned
 one on `PATH` is a separate cause of local failures, covered in the
 [Rust probe guide](docs/rust-probe-usage.md#build-and-use).
