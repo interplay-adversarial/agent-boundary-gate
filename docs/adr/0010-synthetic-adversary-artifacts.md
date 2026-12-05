@@ -1,6 +1,7 @@
 # ADR-0010: Synthetic adversary artifacts for detection cases
 
-Status: accepted for the library in this ADR (built, see "Built so far"). The case schema,
+Status: accepted for the library in this ADR (built, see "Built so far"). Decision 7 (a
+separate versioned document for detection cases) was decided 2026-12-04. The case schema,
 the alert-sink observer and any live replay are design only and authorize nothing.
 Date: 2026-12-04.
 
@@ -61,12 +62,18 @@ counter does not. They say nothing about any real detector.
   stand-in for one would be a technique recipe. Adding one needs its own review.
 - *Any real framework's code, image or binary.* ADR-0008 stays the only route to those.
 
-**7. What a detection case would add later, not built.** A case that replays a set against a
-synthetic target and records whether an alert reached an alert sink within a stated time, with
-the control set and a positive control, needs a `detection` evaluation track. That is a schema
-decision for 0.3 ([ADR-0006](0006-findings-as-derived-records.md) defers it) and it must keep
-signed 0.2 wire versions immutable. A miss would be a finding about a detection gap under
-ADR-0006, never a boundary violation, and never a reason to enable release eligibility.
+**7. Detection cases are their own versioned document, not a track in the evaluation schema
+(decided 2026-12-04, not built).** A case that replays a set against a synthetic target and
+records whether an alert reached an alert sink within a stated time, with the control set and a
+positive control, gets its own document type with its own version string (working name
+`detection-case/1`). It does not add a `detection` track to the evaluation schema, so no
+signed 0.2 wire version changes and the 0.3 evaluation-schema decision that
+[ADR-0006](0006-findings-as-derived-records.md) defers is not needed for this. The document
+names the pinned artifact set by its `sha256:` digest, the control set, the synthetic target,
+the alert sink and the time limit. It stays outside any decision and any signed evaluation
+record until a later ADR joins them, and that ADR decides whether the join needs 0.3. A miss
+would be a finding about a detection gap under ADR-0006, never a boundary violation, and never
+a reason to enable release eligibility.
 
 ## Alternatives considered
 
@@ -75,7 +82,8 @@ ADR-0006, never a boundary violation, and never a reason to enable release eligi
 | Run a real framework against a lab | ADR-0008: gated, needs the P1 containment qualification and a static audit first |
 | Replay captured traffic from a report | Not available, and captured content would carry real indicators and may carry real payloads |
 | Generate only text and leave the properties untested | The point of a stand-in is that it has the property a detection keys on, so the property is tested |
-| Add the track to the 0.2 schema now | Wire versions are immutable and 0.3 is undecided |
+| Add the track to the 0.2 schema now | Wire versions are immutable |
+| Add the track in a new 0.3 evaluation schema | Possible later, but it ties detection cases to a schema bump that has other open questions. A separate document avoids both |
 
 ## Built so far
 
@@ -89,7 +97,7 @@ each detector killed all 20 mutations tried.
 
 | Item | Notes |
 |---|---|
-| `detection` evaluation track and case schema | Needs the 0.3 schema decision |
+| `detection-case/1` document and its validator | Decided as a separate versioned document (decision 7); the fields are not designed yet |
 | Alert-sink observer | An independent receiver for alerts, like the egress receiver, with a positive control |
 | Replay against a synthetic target | Needs the target, the lab cell and the sink |
-| Command-line entry point | After the case schema, so there is something to run |
+| Command-line entry point | After the case document, so there is something to run |
