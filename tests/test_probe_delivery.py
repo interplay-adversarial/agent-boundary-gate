@@ -408,7 +408,7 @@ class StagingTests(unittest.TestCase):
             "source_digest": D,
             "target": "x86_64-unknown-linux-musl",
             "binary_digest": bytes_digest(raw),
-            "compiler_version": "1.98.1",
+            "compiler_version": "1.100.1",
             "static_elf_verified": True,
             "artifact_privacy": "passed",
             "third_party_dependencies": 0,

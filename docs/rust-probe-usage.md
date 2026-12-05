@@ -8,7 +8,19 @@ distribution. See [ADR-0005](adr/0005-independent-evaluation-baselines.md).
 
 ## Build and use
 
-From a source checkout, install Rust/Cargo **1.98.1**, with rustfmt and Clippy, then:
+From a source checkout, install Rust/Cargo **1.100.1**, with rustfmt and Clippy.
+
+The build checks that `rustc` and `cargo` on `PATH` report exactly this version and
+stops with `rust-probe-toolchain-pin-mismatch` otherwise. A package-manager Rust
+(for example Homebrew) can sit ahead of a rustup toolchain on `PATH`; with rustup,
+put the pinned one first:
+
+```sh
+rustup toolchain install 1.100.1 --profile minimal --component rustfmt --component clippy
+export PATH="$(dirname "$(rustup which --toolchain 1.100.1 rustc)"):$PATH"
+```
+
+Then:
 
 ```sh
 uv sync --frozen --no-editable
