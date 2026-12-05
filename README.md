@@ -126,6 +126,15 @@ uv run --no-sync agent-boundary-gate adapters
 uv run --no-sync agent-boundary-gate demo --scenario healthy
 ```
 
+**macOS.** If imports or CLI tests fail right after `uv sync`, run
+`ls -lO .venv/lib/python*/site-packages/*.pth`. Python skips a `.pth` file that carries
+the macOS `hidden` flag, and that file is how the editable install is found. We saw the flag in
+a checkout under `~/Documents` (the cause was not confirmed; an iCloud-synced folder is the
+likely one). Clear it with `chflags -R nohidden .venv`, or set `UV_PROJECT_ENVIRONMENT`
+to a path outside the synced folder before `uv sync`. A package-manager Rust ahead of the pinned
+one on `PATH` is a separate cause of local failures, covered in the
+[Rust probe guide](docs/rust-probe-usage.md#build-and-use).
+
 The pre-commit hooks and pull-request checks run:
 
 - Unit and loopback integration tests.
