@@ -357,6 +357,16 @@ def validate(artifact_set: ArtifactSet) -> None:
         _check(item)
 
 
+MAX_SECONDS = 30 * 24 * 3600
+
+
+def _seconds_valid(value: object) -> bool:
+    """A whole number of seconds, zero up to thirty days, or none (a control has no foothold)."""
+    return value is None or (
+        isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= MAX_SECONDS
+    )
+
+
 def _check(item: Artifact) -> None:
     value = item.value
     if item.surface == "callback-url":
@@ -387,6 +397,7 @@ def _check(item: Artifact) -> None:
             or not isinstance(record["is_admin"], bool)
             or not isinstance(record["name"], str)
             or not _PLAIN.fullmatch(record["name"])
+            or not _seconds_valid(record["seconds_after_foothold"])
         ):
             raise ValueError("synthetic-artifact-event-invalid")
     elif not _PLAIN.fullmatch(value):

@@ -404,6 +404,34 @@ class Edges(unittest.TestCase):
                 )
             )
 
+    def test_seconds_after_foothold_must_be_a_whole_number_in_range_or_none(self):
+        def event(seconds):
+            record = {
+                "event": "account-created",
+                "name": "a-1",
+                "is_admin": True,
+                "seconds_after_foothold": seconds,
+            }
+            return with_items(
+                self.base, "admin-account-events", [item("account-event", json.dumps(record))]
+            )
+
+        for good in (None, 0, 300, sa.MAX_SECONDS):
+            with self.subTest(good):
+                validate(event(good))
+                evaluate(event(good))  # and a detector can read what the validator accepts
+        for bad in ("5", [5], -1, 1.5, True, sa.MAX_SECONDS + 1, {"a": 1}):
+            with (
+                self.subTest(bad),
+                self.assertRaisesRegex(ValueError, "synthetic-artifact-event-invalid"),
+            ):
+                validate(event(bad))
+            with (
+                self.subTest(("evaluate", bad)),
+                self.assertRaisesRegex(ValueError, "synthetic-artifact-event-invalid"),
+            ):
+                evaluate(event(bad))
+
     def test_a_set_over_the_byte_limit_is_refused_even_under_the_item_limit(self):
         big = "# " + "a" * 8000
         items = [item("script", big, k) for k in range(200)]
