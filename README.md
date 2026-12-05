@@ -247,6 +247,7 @@ the [rerun verification](docs/verification.md) that decides whether a change fix
 and the signed [finding ledger](docs/finding-ledger.md) that records what happened to it.
 Accepted, only partly implemented: [pluggable mitigation and advisory backends](docs/adr/0007-pluggable-mitigation-and-advisory-backends.md).
 Proposed: the [gated adversary-framework lab](docs/adr/0008-adversary-framework-lab-replay.md).
+Accepted, library only: [synthetic adversary artifacts](docs/adr/0010-synthetic-adversary-artifacts.md), harmless stand-ins for the traces autonomous offensive frameworks leave, with a [guide](docs/synthetic-artifact-cases.md). No detection case, alert sink or CLI yet.
 Withdrawn: [run authorization records](docs/adr/0009-run-authorization-records.md), a signed permission for Interplay's load runner that was designed on 2026-12-03 and dropped on 2026-12-04. Nothing was built.
 
 See the [prioritized improvement roadmap](docs/improvement-roadmap.md) for acceptance
