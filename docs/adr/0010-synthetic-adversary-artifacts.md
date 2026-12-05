@@ -1,7 +1,7 @@
 # ADR-0010: Synthetic adversary artifacts for detection cases
 
 Status: accepted for the library in this ADR (built, see "Built so far"). Decision 7 (a
-separate versioned document for detection cases) was decided 2026-12-04. The case schema,
+separate versioned document for detection cases) was decided 2026-12-04. The case document,
 the alert-sink observer and any live replay are design only and authorize nothing.
 Date: 2026-12-04.
 
