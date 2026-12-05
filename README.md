@@ -114,7 +114,7 @@ runnable example task and three equivalent ways to configure a run.
 
 ## Develop and validate
 
-Requires Python 3.13+, [uv](https://github.com/astral-sh/uv), and Rust/Cargo 1.98.1
+Requires Python 3.13+, [uv](https://github.com/astral-sh/uv), and Rust/Cargo 1.100.1
 with rustfmt and Clippy for source development. Python library consumers do not
 need Rust to use the existing APIs. Install the pinned Rust CVE auditor:
 
@@ -125,6 +125,18 @@ uv run --no-sync pre-commit install
 uv run --no-sync agent-boundary-gate adapters
 uv run --no-sync agent-boundary-gate demo --scenario healthy
 ```
+
+**macOS.** If imports or CLI tests fail right after `uv sync`, run
+`ls -lO .venv/lib/python*/site-packages/*.pth`. Python skips a `.pth` file that carries
+the macOS `hidden` flag, and that file is how the editable install is found. We saw the flag
+return after clearing it, in a checkout under `~/Documents`, a folder that a cloud file provider
+manages there (`xattr ~/Documents` lists `com.apple.file-provider-domain-id`), so
+`chflags -R nohidden .venv` is only a stopgap. The lasting fix is to keep the environment
+outside the synced folder: export `UV_PROJECT_ENVIRONMENT` to such a path in your shell
+profile, so every `uv sync` and `uv run` uses it (uv reads it on each call).
+A package-manager Rust ahead of the pinned
+one on `PATH` is a separate cause of local failures, covered in the
+[Rust probe guide](docs/rust-probe-usage.md#build-and-use).
 
 The pre-commit hooks and pull-request checks run:
 

@@ -34,7 +34,7 @@ def stage(*, binary: Path, manifest: Path, pins: RustProbeArtifact, destination:
         "source_digest": pins.source_digest,
         "target": pins.target,
         "binary_digest": pins.binary_digest,
-        "compiler_version": "1.98.1",
+        "compiler_version": "1.100.1",
         "static_elf_verified": True,
         "artifact_privacy": "passed",
         "third_party_dependencies": 0,
