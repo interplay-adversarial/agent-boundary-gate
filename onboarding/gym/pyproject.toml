@@ -17,7 +17,7 @@ package = false
 # Explicit CVE remediations are a new development baseline, not upstream's lock.
 constraint-dependencies = [
   "datasets==5.0.1",
-  "filelock==4.2.4",
+  "filelock==4.3.3",
   "fsspec==2026.6.0",
   "hydra-core==1.3.8",
   "idna==3.15",
