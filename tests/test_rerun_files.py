@@ -210,6 +210,57 @@ class PlanRerunFilesTests(FilesFixture):
             _write_new(link, "new")
         self.assertFalse((self.directory / "target").exists())
 
+    def test_a_failure_writing_the_plan_removes_the_dispatch_already_written(self):
+        real = _write_new
+        calls = []
+
+        def failing(path, text):
+            calls.append(path.name)
+            if path.name == PLAN_FILE:
+                raise OSError("disk full")
+            real(path, text)
+
+        with mock.patch("agent_boundary_gate.rerun_files._write_new", failing):
+            with self.assertRaises(OSError):
+                self.run_command()
+        self.assertEqual(calls, [DISPATCH_FILE, PLAN_FILE])
+        self.assertEqual(list(self.output.iterdir()), [])
+
+    def test_a_plan_file_created_after_the_check_is_kept_and_the_dispatch_is_removed(self):
+        real = _write_new
+
+        def racing(path, text):
+            if path.name == PLAN_FILE:
+                path.write_text("someone else")
+            real(path, text)
+
+        with mock.patch("agent_boundary_gate.rerun_files._write_new", racing):
+            with self.assertRaises(FileExistsError):
+                self.run_command()
+        self.assertEqual({p.name for p in self.output.iterdir()}, {PLAN_FILE})
+        self.assertEqual((self.output / PLAN_FILE).read_text(), "someone else")
+
+    def test_a_dispatch_file_created_after_the_check_is_kept(self):
+        real = _write_new
+
+        def racing(path, text):
+            if path.name == DISPATCH_FILE:
+                path.write_text("someone else")
+            real(path, text)
+
+        with mock.patch("agent_boundary_gate.rerun_files._write_new", racing):
+            with self.assertRaises(FileExistsError):
+                self.run_command()
+        self.assertEqual((self.output / DISPATCH_FILE).read_text(), "someone else")
+        self.assertFalse((self.output / PLAN_FILE).exists())
+
+    def test_a_write_that_fails_part_way_leaves_no_partial_file(self):
+        target = self.directory / "partial"
+        with mock.patch("os.fdopen", side_effect=OSError("io")):
+            with self.assertRaises(OSError):
+                _write_new(target, "text")
+        self.assertFalse(target.exists())
+
     def test_it_reads_no_clock(self):
         with mock.patch("agent_boundary_gate.cli.datetime") as clock:
             self.cli()

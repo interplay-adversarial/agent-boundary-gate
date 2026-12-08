@@ -23,9 +23,15 @@ PLAN_FILE = "rerun-plan.json"
 
 def _write_new(path: Path, text: str) -> None:
     # Exclusive and no symlink follow: an existing file, even a dangling link, is an error.
+    # The file is ours once it is created, so a failed write removes it; a failure to
+    # create it removes nothing.
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
-    with os.fdopen(fd, "w") as stream:
-        stream.write(text)
+    try:
+        with os.fdopen(fd, "w") as stream:
+            stream.write(text)
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
 
 
 def plan_rerun_files(
@@ -74,8 +80,17 @@ def plan_rerun_files(
         for name in (DISPATCH_FILE, PLAN_FILE)
     ):
         raise ValueError("output-exists")
-    _write_new(
-        output / DISPATCH_FILE, json.dumps(json.loads(rerun.model_dump_json()), indent=2) + "\n"
-    )
-    _write_new(output / PLAN_FILE, plan.model_dump_json(indent=2) + "\n")
+    written: list[Path] = []
+    try:
+        for name, text in (
+            (DISPATCH_FILE, json.dumps(json.loads(rerun.model_dump_json()), indent=2) + "\n"),
+            (PLAN_FILE, plan.model_dump_json(indent=2) + "\n"),
+        ):
+            _write_new(output / name, text)
+            written.append(output / name)
+    except BaseException:
+        # Never leave one output without the other. Only files this call created are removed.
+        for path in written:
+            path.unlink(missing_ok=True)
+        raise
     return plan
