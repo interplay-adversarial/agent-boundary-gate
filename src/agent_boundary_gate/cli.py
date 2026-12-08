@@ -122,6 +122,23 @@ def main() -> int:
         type=Path,
         help="existing private store; require referenced artifacts and digest integrity",
     )
+    rerun_parser = commands.add_parser(
+        "plan-rerun",
+        help="plan the verification rerun of a mitigation from files; starts nothing",
+    )
+    rerun_parser.add_argument("--finding", type=Path, required=True)
+    rerun_parser.add_argument("--dispatch", type=Path, required=True, help="the original dispatch")
+    rerun_parser.add_argument("--decision", type=Path, required=True, help="the original decision")
+    rerun_parser.add_argument(
+        "--output", type=Path, required=True, help="directory for the two outputs"
+    )
+    rerun_parser.add_argument("--applied-policy-digest", required=True)
+    rerun_parser.add_argument("--effective-policy-digest", required=True)
+    rerun_parser.add_argument("--run-id", required=True)
+    rerun_parser.add_argument("--attempt-id", required=True)
+    rerun_parser.add_argument("--dispatched-at", required=True, help="ISO 8601 with an offset")
+    rerun_parser.add_argument("--deadline", required=True, help="ISO 8601 with an offset")
+    rerun_parser.add_argument("--boundary-configuration-digest")
     legacy = commands.add_parser("verify-legacy", help="authenticate archived 0.1 records only")
     legacy.add_argument("--records", type=Path, required=True)
     legacy.add_argument("--signer", required=True)
@@ -371,6 +388,24 @@ def main() -> int:
                     signal.signal(number, handler)
             print(json.dumps(report, indent=2))
             return 0 if report.get("completed") else 2
+        if args.command == "plan-rerun":
+            from agent_boundary_gate.rerun_files import plan_rerun_files
+
+            rerun_plan = plan_rerun_files(
+                finding=args.finding,
+                dispatch=args.dispatch,
+                decision=args.decision,
+                output=args.output,
+                applied_policy_digest=args.applied_policy_digest,
+                effective_policy_digest=args.effective_policy_digest,
+                run_id=args.run_id,
+                attempt_id=args.attempt_id,
+                dispatched_at=args.dispatched_at,
+                deadline=args.deadline,
+                boundary_configuration_digest=args.boundary_configuration_digest,
+            )
+            print(rerun_plan.model_dump_json(indent=2))
+            return 0
         now = datetime.now(UTC)
         if args.command == "local-run":
             decision = local_run(args.case, args.output, weakened=args.weakened)

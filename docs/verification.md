@@ -61,6 +61,30 @@ operator; the readiness receipts and the rerun's own signed records are what tes
 the run happens, and `verify_mitigation` still reports `policy-unchanged` or
 `policy-digest-mismatch` if they do not hold.
 
+### From the command line
+
+`plan-rerun` does the same from files. It reads the finding, the original dispatch and the
+original decision (JSON, regular files only, no links, at most 4 MiB each), and writes
+`rerun-dispatch.json` and `rerun-plan.json` into a directory. It prints the plan. It starts
+nothing, signs nothing, reads no clock and never overwrites a file: if either output name is
+taken, it writes neither.
+
+```bash
+agent-boundary-gate plan-rerun \
+  --finding finding.json --dispatch dispatch.json --decision decision.json \
+  --applied-policy-digest sha256:<platform readback> \
+  --effective-policy-digest sha256:<platform readback> \
+  --run-id rerun-1 --attempt-id rerun-1-attempt-1 \
+  --dispatched-at 2026-12-08T15:00:00+00:00 --deadline 2026-12-08T15:30:00+00:00 \
+  --output ./rerun-1
+```
+
+`--boundary-configuration-digest` is optional, as in the library call. Any refusal (a
+contract that does not validate, inputs that do not belong together, a policy digest equal
+to the original's, a reused run or attempt identity, a time without an offset) prints one
+`invalid-contract-or-input` line and exits 2; nothing is written. The window is yours to
+supply, and the run that follows is yours to start: this command is the planning step only.
+
 ## What `verified` requires
 
 All of these, and each failure is an allowlisted reason:
