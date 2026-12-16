@@ -26,6 +26,7 @@ jobs:
       pull-requests: write
       contents: read
     # Model chain (glm-53-flash, qwen38-27b, gemma4) is set in the shared workflow.
-    uses: interplay-adversarial/.github/.github/workflows/pr-agent.yml@bb13f43d43d75b65569b5a1e1a1ce42c285e2603
+    uses: interplay-adversarial/.github/.github/workflows/pr-agent.yml@0d68a2cb9ecbefc56ba92cf163a48fb6ecf586ce
     secrets:
-      MAAS_API_KEY: ${{ secrets.MAAS_API_KEY }}
+      ENMAAS_API_KEY: ${{ secrets.ENMAAS_API_KEY }}
+      ENMAAS_API_BASE: ${{ secrets.ENMAAS_API_BASE }}
