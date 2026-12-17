@@ -1,6 +1,7 @@
 import importlib.util
 import sys
 import unittest
+from datetime import date
 from pathlib import Path
 
 from packaging.version import Version
@@ -33,6 +34,38 @@ class CVEAuditTests(unittest.TestCase):
         code, summary = AUDIT.summarize(report, {"example": Version("1.2.3")})
         self.assertEqual(code, 1)
         self.assertEqual(summary["vulnerabilities"][0]["advisory"], "CVE-2026-0001")
+
+    def _orjson_report(self, version="3.13.0", advisory="PYSEC-2026-4403"):
+        return {
+            "dependencies": [{"name": "orjson", "version": version, "vulns": [{"id": advisory}]}]
+        }
+
+    def test_waived_advisory_passes_but_is_reported(self):
+        code, summary = AUDIT.summarize(
+            self._orjson_report(), {"orjson": Version("3.13.0")}, today=date(2026, 12, 16)
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(summary["vulnerabilities"], [])
+        self.assertEqual(
+            summary["waived_vulnerabilities"],
+            [{"package": "orjson", "advisory": "PYSEC-2026-4403"}],
+        )
+
+    def test_expired_waiver_blocks(self):
+        code, summary = AUDIT.summarize(
+            self._orjson_report(), {"orjson": Version("3.13.0")}, today=date(2027, 3, 1)
+        )
+        self.assertEqual(code, 1)
+        self.assertEqual(summary["waived_vulnerabilities"], [])
+
+    def test_waiver_does_not_cover_other_versions_or_advisories(self):
+        for version, advisory in (("3.13.1", "PYSEC-2026-4403"), ("3.13.0", "PYSEC-2026-9999")):
+            code, _ = AUDIT.summarize(
+                self._orjson_report(version, advisory),
+                {"orjson": Version(version)},
+                today=date(2026, 12, 16),
+            )
+            self.assertEqual(code, 1)
 
     def test_unscanned_dependency_blocks(self):
         report = {"dependencies": [{"name": "example", "version": "1.2.3", "vulns": []}]}

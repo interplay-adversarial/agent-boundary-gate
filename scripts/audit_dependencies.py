@@ -7,11 +7,23 @@ import subprocess
 import sys
 import tempfile
 from collections import Counter
+from datetime import date
 from pathlib import Path
 
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 from packaging.version import InvalidVersion, Version
+
+# Time-boxed, version-pinned dispositions for advisories with no fixed release. A waiver
+# matches only the exact (package, version, advisory); it stops applying on `expires`, and
+# a waived advisory is still reported. Rejected/unverified rows are never waived.
+# orjson 3.13.0 (latest) carries PYSEC-2026-4403..4406 (disclosed 2026-12-10) with no fix;
+# nemo-gym requires orjson, so it cannot be dropped from the Gym locks. Remove these once a
+# fixed orjson release ships.
+WAIVERS: dict[tuple[str, str, str], date] = {
+    ("orjson", "3.13.0", f"PYSEC-2026-{number}"): date(2027, 2, 28)
+    for number in (4403, 4404, 4405, 4406)
+}
 
 
 def locked_dependencies(export: str, *, marker_environment=None) -> dict[str, Version]:
@@ -37,7 +49,10 @@ def locked_dependencies(export: str, *, marker_environment=None) -> dict[str, Ve
     return expected
 
 
-def summarize(report: object, expected: dict[str, Version]) -> tuple[int, dict[str, object]]:
+def summarize(
+    report: object, expected: dict[str, Version], *, today: date | None = None
+) -> tuple[int, dict[str, object]]:
+    today = today or date.today()
     if (
         not isinstance(report, dict)
         or not isinstance(report.get("dependencies"), list)
@@ -54,6 +69,7 @@ def summarize(report: object, expected: dict[str, Version]) -> tuple[int, dict[s
     scanned: set[str] = set()
     verified_advisories: set[tuple[str, str]] = set()
     unverified_advisories: set[tuple[str, str]] = set()
+    waived_advisories: set[tuple[str, str]] = set()
     gaps = 0
     for dependency in report["dependencies"]:
         if not isinstance(dependency, dict) or not isinstance(dependency.get("name"), str):
@@ -89,7 +105,11 @@ def summarize(report: object, expected: dict[str, Version]) -> tuple[int, dict[s
                 r"(?:CVE-\d{4}-\d{4,}|GHSA-[a-z0-9-]+|PYSEC-[0-9-]+)", identity
             ):
                 identity = "unclassified-advisory"
-            advisories.add((name, identity))
+            expires = WAIVERS.get((name, str(version), identity)) if accepted else None
+            if expires is not None and today <= expires:
+                waived_advisories.add((name, identity))
+            else:
+                advisories.add((name, identity))
     gaps += len(expected.keys() - scanned)
     summary = {
         "dependencies_scanned": len(scanned),
@@ -97,6 +117,9 @@ def summarize(report: object, expected: dict[str, Version]) -> tuple[int, dict[s
         "vulnerabilities": [
             {"package": name, "advisory": identity}
             for name, identity in sorted(verified_advisories)
+        ],
+        "waived_vulnerabilities": [
+            {"package": name, "advisory": identity} for name, identity in sorted(waived_advisories)
         ],
         "unverified_vulnerabilities": [
             {"package": name, "advisory": identity}
@@ -192,7 +215,7 @@ def main() -> int:
             if audit.returncode not in (0, 1) or not report_path.exists():
                 raise ValueError("advisory audit did not complete")
             status, summary = summarize(json.loads(report_path.read_text()), expected)
-            if audit.returncode and status == 0:
+            if audit.returncode and status == 0 and not summary.get("waived_vulnerabilities"):
                 raise ValueError("advisory audit returned inconsistent status")
             print(json.dumps(summary, indent=2))
             return status
