@@ -354,3 +354,14 @@ pyasn1, opentelemetry) and `onboarding/red-team` (opentelemetry). The `opentelem
 root, red-team native, gym-native worker and gym native-smoke test suites pass. The
 `compiler_stdlib_image_cve_coverage: false` line in `scripts/audit_rust_probe.py` output is the
 documented "stdlib/runtime image not scanned" gap (SEC-03), a constant and not a failure.
+
+## Dependency audit waivers (2026-12-16)
+
+`scripts/audit_dependencies.py` still fails closed on any finding, with one narrow exception:
+the `WAIVERS` table. A waiver matches an exact package, version and advisory, expires on a fixed
+date, and the waived advisory is still printed under `waived_vulnerabilities`. Rejected or
+unverified rows are never waived.
+
+The only entries are orjson 3.13.0 (latest release) advisories PYSEC-2026-4403 to 4406, disclosed
+2026-12-10 with no fixed release. nemo-gym requires orjson, so the Gym locks cannot drop it. The
+waivers expire 2027-02-28; delete them once a fixed orjson ships.
