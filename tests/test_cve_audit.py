@@ -73,10 +73,15 @@ class CVEAuditTests(unittest.TestCase):
                 {"name": "pillow", "version": "13.0.0", "vulns": [{"id": "CVE-2026-137940"}]}
             ]
         }
-        for today, expected_code in ((date(2027, 1, 31), 0), (date(2027, 2, 1), 1)):
+        finding = [{"package": "pillow", "advisory": "CVE-2026-137940"}]
+        for today, expected_code, waived, blocking in (
+            (date(2027, 1, 31), 0, finding, []),
+            (date(2027, 2, 1), 1, [], finding),
+        ):
             code, summary = AUDIT.summarize(report, {"pillow": Version("13.0.0")}, today=today)
             self.assertEqual(code, expected_code)
-        self.assertEqual(summary["waived_vulnerabilities"], [])
+            self.assertEqual(summary["waived_vulnerabilities"], waived)
+            self.assertEqual(summary["vulnerabilities"], blocking)
 
     def test_unscanned_dependency_blocks(self):
         report = {"dependencies": [{"name": "example", "version": "1.2.3", "vulns": []}]}
