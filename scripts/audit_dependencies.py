@@ -20,10 +20,13 @@ from packaging.version import InvalidVersion, Version
 # orjson 3.13.0 (latest) carries PYSEC-2026-4403..4406 (disclosed 2026-12-10) with no fix;
 # nemo-gym requires orjson, so it cannot be dropped from the Gym locks. Remove these once a
 # fixed orjson release ships.
+# pillow 13.0.0 (latest) carries CVE-2026-137940 (ImageMath divide/modulo crash), fixed in
+# 13.1.0, which is scheduled for 2027-01-02 but not yet released. Required by data-designer in
+# the red-team and native Gym locks. Remove once those locks move to 13.1.0.
 WAIVERS: dict[tuple[str, str, str], date] = {
     ("orjson", "3.13.0", f"PYSEC-2026-{number}"): date(2027, 2, 28)
     for number in (4403, 4404, 4405, 4406)
-}
+} | {("pillow", "13.0.0", "CVE-2026-137940"): date(2027, 1, 7)}
 
 
 def locked_dependencies(export: str, *, marker_environment=None) -> dict[str, Version]:

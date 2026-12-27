@@ -8,7 +8,7 @@ import ipaddress
 import json
 import os
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 from urllib.parse import urlsplit
 
 from pydantic import Field, TypeAdapter, model_validator
@@ -49,7 +49,7 @@ def resources(config: DevelopmentConfig) -> dict:
             **fields,
         }
 
-    items = [
+    items: list[dict[str, Any]] = [
         {
             "apiVersion": "v1",
             "kind": "Namespace",
