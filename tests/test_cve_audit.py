@@ -67,6 +67,17 @@ class CVEAuditTests(unittest.TestCase):
             )
             self.assertEqual(code, 1)
 
+    def test_pillow_waiver_is_reported_and_expires(self):
+        report = {
+            "dependencies": [
+                {"name": "pillow", "version": "13.0.0", "vulns": [{"id": "CVE-2026-137940"}]}
+            ]
+        }
+        for today, expected_code in ((date(2027, 1, 31), 0), (date(2027, 2, 1), 1)):
+            code, summary = AUDIT.summarize(report, {"pillow": Version("13.0.0")}, today=today)
+            self.assertEqual(code, expected_code)
+        self.assertEqual(summary["waived_vulnerabilities"], [])
+
     def test_unscanned_dependency_blocks(self):
         report = {"dependencies": [{"name": "example", "version": "1.2.3", "vulns": []}]}
         self.assertEqual(
