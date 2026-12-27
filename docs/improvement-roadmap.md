@@ -365,3 +365,11 @@ unverified rows are never waived.
 The only entries are orjson 3.13.0 (latest release) advisories PYSEC-2026-4403 to 4406, disclosed
 2026-12-10 with no fixed release. nemo-gym requires orjson, so the Gym locks cannot drop it. The
 waivers expire 2027-02-28; delete them once a fixed orjson ships.
+
+### Pillow waiver (2026-12-27)
+
+Pillow 13.0.0 (latest release) has CVE-2026-137940: `ImageMath` integer divide or modulo can crash
+the process. It is fixed in 13.1.0, scheduled for 2027-01-02 and not yet released. It reaches the
+`onboarding/red-team` and `onboarding/gym-native` locks through data-designer. This repository's
+own code does not call `ImageMath`. The waiver expires 2027-01-07; delete it once both locks move
+to 13.1.0.
