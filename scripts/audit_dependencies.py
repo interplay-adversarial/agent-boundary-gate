@@ -26,7 +26,7 @@ from packaging.version import InvalidVersion, Version
 WAIVERS: dict[tuple[str, str, str], date] = {
     ("orjson", "3.13.0", f"PYSEC-2026-{number}"): date(2027, 2, 28)
     for number in (4403, 4404, 4405, 4406)
-} | {("pillow", "13.0.0", "CVE-2026-137940"): date(2027, 1, 31)}
+} | {("pillow", "13.0.0", "CVE-2026-137940"): date(2027, 1, 7)}
 
 
 def locked_dependencies(export: str, *, marker_environment=None) -> dict[str, Version]:

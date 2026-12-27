@@ -371,5 +371,5 @@ waivers expire 2027-02-28; delete them once a fixed orjson ships.
 Pillow 13.0.0 (latest release) has CVE-2026-137940: `ImageMath` integer divide or modulo can crash
 the process. It is fixed in 13.1.0, scheduled for 2027-01-02 and not yet released. It reaches the
 `onboarding/red-team` and `onboarding/gym-native` locks through data-designer. This repository's
-own code does not call `ImageMath`. The waiver expires 2027-01-31; delete it once both locks move
+own code does not call `ImageMath`. The waiver expires 2027-01-07; delete it once both locks move
 to 13.1.0.

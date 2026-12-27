@@ -75,8 +75,8 @@ class CVEAuditTests(unittest.TestCase):
         }
         finding = [{"package": "pillow", "advisory": "CVE-2026-137940"}]
         for today, expected_code, waived, blocking in (
-            (date(2027, 1, 31), 0, finding, []),
-            (date(2027, 2, 1), 1, [], finding),
+            (date(2027, 1, 7), 0, finding, []),
+            (date(2027, 1, 8), 1, [], finding),
         ):
             code, summary = AUDIT.summarize(report, {"pillow": Version("13.0.0")}, today=today)
             self.assertEqual(code, expected_code)
